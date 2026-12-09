@@ -8,6 +8,8 @@
 //   progress:  0..1 refill animation progress,
 //   remaining: seconds until the glass is empty,
 //   count:     glasses today, goal: daily goal,
+//   hold:      { ms, undoMs, resetMs, canUndo } while the key is held (optional),
+//   flash:     0..1 white flash after an undo / reset (optional),
 // }
 
 const BG = "#0d1117";
@@ -187,10 +189,53 @@ function renderAlert(s, t) {
   return frame(inner, RED, 0.5 + pulse * 0.5, 0.08 + pulse * 0.22);
 }
 
+// Arc clockwise from the top, 0..1 of a full circle.
+function ringArc(cx, cy, r, k) {
+  k = clamp(k, 0, 1);
+  if (k >= 0.999) return `M${cx},${cy - r} A${r},${r} 0 1 1 ${cx - 0.01},${cy - r}`;
+  const a = k * Math.PI * 2;
+  return `M${cx},${cy - r} A${r},${r} 0 ${k > 0.5 ? 1 : 0} 1 ${f1(cx + r * Math.sin(a))},${f1(cy - r * Math.cos(a))}`;
+}
+
+// Hold feedback, drawn over every mode while the key is held:
+//   0 .. undoMs        a white ring fills: let go now -> undo the last drink ("-1")
+//   undoMs .. resetMs  an amber ring fills: keep holding -> reset today's count to 0
+// hold = { ms, undoMs, resetMs, canUndo }; flash = 0..1 white flash after an action.
+const TILE = `x="9" y="9" width="126" height="126" rx="14"`;
+function holdOverlay(hold, flash) {
+  let o = "";
+  if (hold) {
+    const { ms, undoMs, resetMs, canUndo } = hold;
+    const stage2 = ms >= undoMs;
+    const cx = 72, cy = 58, r = 27;
+    const c = stage2 ? AMBER : canUndo ? "#ffffff" : MUTED;
+    const k = stage2 ? (ms - undoMs) / (resetMs - undoMs) : ms / undoMs;
+    const ring =
+      `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="#ffffff" stroke-opacity="0.15" stroke-width="6"/>` +
+      `<path d="${ringArc(cx, cy, r, Math.max(0.01, k))}" fill="none" stroke="${c}" stroke-width="6" stroke-linecap="round"/>`;
+    const icon = stage2
+      ? `<text x="${cx}" y="${cy + 10}" text-anchor="middle" font-family="sans-serif" font-weight="800" font-size="28" fill="${AMBER}">↺</text>`
+      : `<text x="${cx}" y="${cy + 8}" text-anchor="middle" font-family="sans-serif" font-weight="800" font-size="22" fill="${c}">−1</text>`;
+    const line1 = stage2 ? ["Reset today", AMBER] : canUndo ? ["Undo drink", "#ffffff"] : ["Nothing to undo", MUTED];
+    const line2 = stage2 ? (canUndo ? "let go to undo instead" : "") : "keep holding: reset";
+    // Nothing shows for a normal press: the overlay fades in from 200 ms on.
+    const vis = clamp((ms - 200) / 150, 0, 1);
+    if (vis > 0) {
+      o += `<rect ${TILE} fill="${BG}" fill-opacity="${f1(94 * vis) / 100}"/>` +
+        `<g opacity="${f1(vis * 100) / 100}">` + ring + icon +
+        `<text x="72" y="112" text-anchor="middle" font-family="sans-serif" font-weight="bold" font-size="${line1[0].length > 12 ? 13 : 15}" fill="${line1[1]}">${line1[0]}</text>` +
+        (line2 ? `<text x="72" y="127" text-anchor="middle" font-family="sans-serif" font-size="10" fill="${MUTED}">${line2}</text>` : "") +
+        `</g>`;
+    }
+  }
+  if (flash > 0) o += `<rect ${TILE} fill="#ffffff" fill-opacity="${f1(flash * 35) / 100}"/>`;
+  return o;
+}
+
 function renderKey(state, t) {
-  if (state.mode === "refill") return renderRefill(state, t);
-  if (state.mode === "alert") return renderAlert(state, t);
-  return renderIdle(state, t);
+  const svg = state.mode === "refill" ? renderRefill(state, t) : state.mode === "alert" ? renderAlert(state, t) : renderIdle(state, t);
+  if (!state.hold && !(state.flash > 0)) return svg;
+  return svg.slice(0, svg.lastIndexOf("</svg>")) + holdOverlay(state.hold, state.flash || 0) + "</svg>";
 }
 
 // Static artwork for manifest icons (plugin list / action list / default key image).

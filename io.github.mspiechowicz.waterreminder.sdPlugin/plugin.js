@@ -1,7 +1,8 @@
 // WaterReminder for OpenDeck — an animated glass of water on a deck key that slowly
 // drains over the reminder interval. When it is empty the key turns into a pulsing
 // "DRINK!" alert; press the key after drinking to refill it (+1 to today's count).
-// Hold the key for ~1 s to undo the last drink.
+// Hold the key: let go after ~1 s to undo the last drink, or keep holding for 3 s to
+// reset today's count. A ring on the key shows which one will happen.
 //
 // Stream Deck SDK v2 protocol over the local WebSocket. Zero dependencies: Node >= 22
 // ships a global WebSocket client. Frames are SVGs pushed with setImage.
@@ -20,7 +21,9 @@ const log = (...m) => console.error("[waterreminder]", ...m);
 const TICK_MS = 66;          // ~15 fps for refill / alert animations
 const IDLE_EVERY = 2;        // idle waves at ~7.5 fps (every 2nd tick)
 const REFILL_MS = 1600;
-const LONG_PRESS_MS = 800;
+const UNDO_MS = 800;         // let go after this long -> undo the last drink
+const RESET_MS = 3000;       // still held at this point -> reset today's count
+const FLASH_MS = 400;
 const DEFAULTS = { interval: 60, goal: 8, sound: true };
 
 // ---------- sound (synthesised in sound.js, played via PipeWire/Pulse/ALSA) ----------
@@ -53,7 +56,9 @@ class Reminder {
     this.lastSvg = "";
     this.refillAt = 0;     // ms when the refill animation started
     this.refillFrom = 0;
-    this.pressAt = 0;
+    this.pressAt = 0;      // ms the key went down (0 = not held)
+    this.holdFired = false; // the long hold already reset the day; ignore the key-up
+    this.flashAt = 0;
     this.alerted = false;
     this.load(settings);
     this.rollDay();
@@ -105,6 +110,13 @@ class Reminder {
     this.save();
   }
 
+  resetToday() {
+    this.count = 0;
+    this.prevDrank = 0;
+    this.countDay = dayKey();
+    this.save();
+  }
+
   undo() {
     if (!this.prevDrank) return;
     this.rollDay();
@@ -120,6 +132,10 @@ class Reminder {
   state(now) {
     this.rollDay();
     const base = { count: this.count, goal: this.goal };
+    if (this.pressAt && !this.holdFired) {
+      base.hold = { ms: now - this.pressAt, undoMs: UNDO_MS, resetMs: RESET_MS, canUndo: !!this.prevDrank };
+    }
+    if (this.flashAt && now - this.flashAt < FLASH_MS) base.flash = 1 - (now - this.flashAt) / FLASH_MS;
     if (this.refillAt && now - this.refillAt < REFILL_MS) {
       return { ...base, mode: "refill", from: this.refillFrom, progress: (now - this.refillAt) / REFILL_MS };
     }
@@ -137,8 +153,14 @@ class Reminder {
 
   render(force = false, tick = 0) {
     const now = Date.now();
+    // A long hold resets the day while the key is still down.
+    if (this.pressAt && !this.holdFired && now - this.pressAt >= RESET_MS) {
+      this.holdFired = true;
+      this.resetToday();
+      this.flashAt = now;
+    }
     const st = this.state(now);
-    if (!force && st.mode === "idle" && tick % IDLE_EVERY) return;
+    if (!force && st.mode === "idle" && !st.hold && !st.flash && tick % IDLE_EVERY) return;
     const svg = renderKey(st, now / 1000);
     if (!force && svg === this.lastSvg) return;
     this.lastSvg = svg;
@@ -168,17 +190,22 @@ function handle(msg) {
       break;
     }
     case "willDisappear":
-      keys.delete(context);
+      keys.delete(context); // a hold in progress is dropped with it
       break;
     case "keyDown":
-      if (k) k.pressAt = Date.now();
+      if (k) { k.pressAt = Date.now(); k.holdFired = false; }
       break;
-    case "keyUp":
+    case "keyUp": {
       if (!k) break;
-      if (k.pressAt && Date.now() - k.pressAt >= LONG_PRESS_MS) k.undo();
-      else k.drink();
+      const held = k.pressAt ? Date.now() - k.pressAt : 0;
+      const fired = k.holdFired;
       k.pressAt = 0;
+      k.holdFired = false;
+      if (fired) { k.render(true); break; } // the long hold already reset the day
+      if (held >= UNDO_MS) { if (k.prevDrank) k.flashAt = Date.now(); k.undo(); k.render(true); }
+      else k.drink();
       break;
+    }
     case "didReceiveSettings":
       // Only accept the user-facing options; counters are owned by the plugin.
       if (k && payload.settings) {
@@ -196,7 +223,7 @@ function handle(msg) {
         k.load({ ...k.settings(), interval: p.interval, goal: p.goal, sound: p.sound });
         if (k.frac() > 0) k.alerted = false;
       } else if (p.type === "resetCount") {
-        k.count = 0; k.prevDrank = 0; k.countDay = dayKey();
+        k.resetToday();
       } else if (p.type === "testSound") {
         playSound(p.kind === "drink" ? "drink" : "alert");
         break;

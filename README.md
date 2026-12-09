@@ -15,7 +15,7 @@
 | Draining | The water level drops in proportion to the time left, with gently moving waves. The bottom of the key shows the time left (`42m`, `1h05`, `30s`) and today's count (`3/8`). The border is blue, and turns amber when less than 25 % is left. |
 | Empty | The glass wobbles while a drop falls into it, and **DRINK!** pulses in red. Two water drops and a soft glass *ting* play once (optional). |
 | Press the key | Water pours in, splashes and fills the glass. A `+1` floats up, the border flashes green, a quick bubbling sound plays and the timer restarts. |
-| Hold the key (~1 s) | Undoes the last drink, for when you pressed the key by mistake. |
+| Hold the key | A ring fills on the key. Let go after about 1 s (white ring, **Undo drink**) to undo the last drink, for when you pressed the key by mistake. Keep holding until the second, amber ring fills (**Reset today**, 3 s) to reset today's count to 0. A quick press never shows the ring. |
 
 The daily count resets at local midnight and turns green when you reach your goal. Timer and count are saved in the key's settings, so they survive an OpenDeck restart.
 
