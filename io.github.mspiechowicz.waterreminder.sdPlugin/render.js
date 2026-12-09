@@ -243,7 +243,9 @@ function renderKey(state, t) {
 function renderIcon(variant = "key") {
   const y = levelY(0.62);
   const inner = water(y, 0.9, 2.6) + glass(TEXT);
-  if (variant === "key") return frame(inner + footer("60m", TEXT, 0, 8), BLUE);
+  // Same text as a fresh key with the default 60 min interval, so nothing changes when
+  // the plugin takes over from the static image.
+  if (variant === "key") return frame(inner + footer(fmtRemaining(60 * 60), TEXT, 0, 8), BLUE);
   // List icons: no footer text, glass centred vertically.
   return frame(`<g transform="translate(0,10)">${inner}</g>`, BLUE);
 }
