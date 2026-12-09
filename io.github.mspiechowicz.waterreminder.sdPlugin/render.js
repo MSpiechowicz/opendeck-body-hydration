@@ -21,7 +21,7 @@ const MUTED = "#9aa0a6";
 // Glass geometry (open top, tapered, rounded bottom corners).
 const GLASS = "M37,22 L46,99 Q47,104 52,104 L92,104 Q97,104 98,99 L107,22";
 const CAVITY = "M39.5,20 L48.4,98.5 Q49.2,101.6 52.5,101.6 L91.5,101.6 Q94.8,101.6 95.6,98.5 L104.5,20 Z";
-const Y_FULL = 32;
+const Y_FULL = 37;
 const Y_EMPTY = 100;
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -119,13 +119,17 @@ function renderRefill(s, t) {
   const turbulence = 1 - clamp((p - 0.15) / 0.85, 0, 1);
   const amp = 2.8 + turbulence * 4;
 
-  let pour = "";
+  // The stream starts inside the tile border, is drawn BEHIND the water (so it vanishes
+  // into it instead of ending in a visible tip) and gets a foam ripple where it lands.
+  let pour = "", foam = "";
   if (p < 0.8) {
-    // Stream narrows as it stops.
-    const w = 9 * (1 - clamp((p - 0.6) / 0.2, 0, 1)) + 1;
-    const top = p > 0.65 ? lerp(0, y, (p - 0.65) / 0.15) : 0;
-    pour = `<rect x="${f1(76 - w / 2)}" y="${f1(top)}" width="${f1(w)}" height="${f1(Math.max(0, y - top + 2))}" rx="${f1(w / 2)}" fill="url(#wg)"/>` +
-      `<rect x="${f1(76 - w / 2 + w * 0.2)}" y="${f1(top)}" width="${f1(Math.max(1, w * 0.2))}" height="${f1(Math.max(0, y - top))}" fill="#ffffff" fill-opacity="0.35"/>`;
+    // Stream narrows as it stops, and its top lets go at the end.
+    const w = 8 * (1 - clamp((p - 0.6) / 0.2, 0, 1)) + 1.5;
+    const top = p > 0.65 ? lerp(13, y, (p - 0.65) / 0.15) : 13;
+    const h = Math.max(0, y + 6 - top);
+    pour = `<rect x="${f1(76 - w / 2)}" y="${f1(top)}" width="${f1(w)}" height="${f1(h)}" rx="${f1(w / 2)}" fill="#7fd8ff"/>`;
+    const k = (t * 3) % 1;
+    foam = `<ellipse cx="76" cy="${f1(y + 1)}" rx="${f1(w * 0.8 + k * 8)}" ry="${f1(1.5 + k * 1.5)}" fill="none" stroke="#e6f7ff" stroke-width="1.4" stroke-opacity="${f1(0.7 * (1 - k) * (1 - clamp((p - 0.6) / 0.2, 0, 1)))}"/>`;
   }
 
   // Splash droplets fly out of the impact point on short parabolas.
@@ -146,9 +150,9 @@ function renderRefill(s, t) {
 
   // "+1" floats up and fades out.
   const k = clamp((p - 0.1) / 0.9, 0, 1);
-  const plus = `<text x="110" y="${f1(lerp(46, 28, easeOutCubic(k)))}" text-anchor="middle" font-family="sans-serif" font-weight="bold" font-size="17" fill="${GREEN}" fill-opacity="${f1(1 - easeInOut(k))}">+1</text>`;
+  const plus = `<text x="121" y="${f1(lerp(50, 30, easeOutCubic(k)))}" text-anchor="middle" font-family="sans-serif" font-weight="bold" font-size="17" fill="${GREEN}" fill-opacity="${f1(1 - easeInOut(k))}">+1</text>`;
 
-  const inner = water(y, t, amp) + pour + splash + glass(TEXT) + plus +
+  const inner = pour + water(y, t, amp) + foam + splash + glass(TEXT) + plus +
     footer("Nice!", GREEN, s.count, s.goal);
   const glow = 0.1 + 0.25 * (1 - p);
   return frame(inner, p < 0.9 ? GREEN : BLUE, 0.9, glow);
