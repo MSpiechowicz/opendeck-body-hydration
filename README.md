@@ -1,6 +1,6 @@
 # opendeck-water-reminder
 
-**WaterReminder** is a plugin for [OpenDeck](https://github.com/nekename/OpenDeck) that puts an animated glass of water on a Stream Deck key. Over your reminder interval the water slowly drains away. When the glass is empty, the key starts pulsing **DRINK!**. Press it after you drink and the glass refills. It is a small native Linux binary built on the [OpenAction API Rust crate](https://github.com/OpenActionAPI/rust), so there is nothing else to install.
+**Water Reminder** is a plugin for [OpenDeck](https://github.com/nekename/OpenDeck) that puts an animated glass of water on a Stream Deck key. Over your reminder interval the water slowly drains away. When the glass is empty, the key starts pulsing **DRINK!**. Press it after you drink and the glass refills. It is a small native Linux binary built on the [OpenAction API Rust crate](https://github.com/OpenActionAPI/rust), so there is nothing else to install.
 
 ![animation preview](docs/preview.gif)
 
@@ -35,7 +35,7 @@ The daily count resets at local midnight and turns green when you reach your goa
 
 ### Option A: from OpenDeck's plugin store (once listed)
 
-The plugin is submitted to the [OpenAction plugin catalogue](https://github.com/OpenActionAPI/plugins). Once it is accepted, open **Plugins** in OpenDeck, search for **WaterReminder** and click install.
+The plugin is submitted to the [OpenAction plugin catalogue](https://github.com/OpenActionAPI/plugins). Once it is accepted, open **Plugins** in OpenDeck, search for **Water Reminder** and click install.
 
 ### Option B: from the zip
 
