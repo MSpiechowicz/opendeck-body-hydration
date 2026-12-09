@@ -1,9 +1,12 @@
 // Renders preview PNG frames + docs GIF of all animation states (needs rsvg-convert + ImageMagick).
+// The frames come from the plugin binary itself (cargo build --release first).
 // Usage: node tools/preview.js <outdir>
 const fs = require("node:fs");
 const path = require("node:path");
 const { execFileSync } = require("node:child_process");
-const { renderKey } = require("../io.github.mspiechowicz.waterreminder.sdPlugin/render.js");
+const BIN = path.join(__dirname, "..", "target", "release", "waterreminder");
+const renderKey = (state, t) =>
+  execFileSync(BIN, ["--render-key"], { input: JSON.stringify({ state, t }) + "\n" }).toString().trimEnd();
 const out = process.argv[2] || "preview";
 fs.mkdirSync(out, { recursive: true });
 const frames = [];

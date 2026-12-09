@@ -1,14 +1,17 @@
 {
   "Name": "WaterReminder",
-  "Description": "Animated glass of water that slowly drains over your reminder interval. When it is empty the key pulses DRINK! — press it after drinking to refill. Daily glass counter, optional sound. Linux, zero dependencies.",
+  "Description": "Animated glass of water that slowly drains over your reminder interval. When it is empty the key pulses DRINK! — press it after drinking to refill. Daily glass counter, optional sound. Linux, native binary, nothing else to install.",
   "Author": "frogius",
   "Version": "1.1.2",
   "Icon": "icon",
   "Category": "Water Reminder",
   "CategoryIcon": "icon",
   "SDKVersion": 2,
-  "CodePath": "run.sh",
-  "CodePathLin": "run.sh",
+  "CodePaths": {
+    "x86_64-unknown-linux-gnu": "x86_64-unknown-linux-gnu/bin/waterreminder",
+    "aarch64-unknown-linux-gnu": "aarch64-unknown-linux-gnu/bin/waterreminder"
+  },
+  "CodePathLin": "x86_64-unknown-linux-gnu/bin/waterreminder",
   "Software": {
     "MinimumVersion": "6.0"
   },

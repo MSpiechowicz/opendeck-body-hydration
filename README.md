@@ -1,6 +1,6 @@
 # opendeck-water-reminder
 
-**WaterReminder** is a plugin for [OpenDeck](https://github.com/nekename/OpenDeck) that puts an animated glass of water on a Stream Deck key. Over your reminder interval the water slowly drains away. When the glass is empty, the key starts pulsing **DRINK!**. Press it after you drink and the glass refills. It runs on Linux with no dependencies beyond plain Node.js ≥ 22.
+**WaterReminder** is a plugin for [OpenDeck](https://github.com/nekename/OpenDeck) that puts an animated glass of water on a Stream Deck key. Over your reminder interval the water slowly drains away. When the glass is empty, the key starts pulsing **DRINK!**. Press it after you drink and the glass refills. It is a small native Linux binary built on the [OpenAction API Rust crate](https://github.com/OpenActionAPI/rust), so there is nothing else to install.
 
 ![animation preview](docs/preview.gif)
 
@@ -28,8 +28,7 @@ The daily count resets at local midnight and turns green when you reach your goa
 
 ## Requirements
 
-- Linux + OpenDeck ≥ 6.0
-- Node.js ≥ 22 on the system (built-in WebSocket client; override the path with the `WATER_NODE` env var)
+- Linux (x86_64 or aarch64, glibc ≥ 2.35) + OpenDeck ≥ 6.0
 - optional, for sound: PipeWire (`pw-play`), PulseAudio (`paplay`) or ALSA (`aplay`)
 
 ## Installation
@@ -51,10 +50,13 @@ To update, download the newer zip and install it the same way.
 
 ### Option C: from source (git clone)
 
+Needs a Rust toolchain ([rustup](https://rustup.rs)).
+
 ```bash
-# 1. Clone the repo and link the plugin into OpenDeck's plugins directory
+# 1. Clone the repo, build the binary into the plugin folder and link it into OpenDeck
 git clone https://github.com/MSpiechowicz/opendeck-water-reminder.git
 cd opendeck-water-reminder
+./build-zip.sh   # builds target/release/waterreminder and copies it into the plugin folder
 ln -s "$PWD/io.github.mspiechowicz.waterreminder.sdPlugin" ~/.config/opendeck/plugins/
 
 # (or copy the folder instead of linking it:
@@ -65,7 +67,7 @@ pkill -x opendeck || true
 setsid opendeck >/dev/null 2>&1 &
 ```
 
-Then add **Water Reminder** to a key, as in step 3 above. With a symlink, `git pull` and an OpenDeck restart are all you need to update.
+Then add **Water Reminder** to a key, as in step 3 above. With a symlink, `git pull`, `./build-zip.sh` and an OpenDeck restart are all you need to update.
 
 > The folder is named after the plugin UUID (`io.github.mspiechowicz.waterreminder`), because OpenDeck requires the directory name to match the UUID in `manifest.json`.
 
@@ -77,38 +79,47 @@ If you have the old `com.carlesbalsach.waterreminder` plugin installed, remove i
 
 ### Troubleshooting
 
-- **The key stays on the static glass image:** the plugin couldn't find Node.js ≥ 22. Check `node --version`. If Node is somewhere unusual, start OpenDeck with `WATER_NODE=/path/to/node`.
+- **The key stays on the static glass image:** the plugin binary did not start. Look at `~/.local/share/opendeck/logs/plugins/io.github.mspiechowicz.waterreminder.sdPlugin.log`. A source checkout needs `./build-zip.sh` first, which puts the binary into the plugin folder.
 - **No sound:** check that **Sound** is on in the key's settings and press **Test alert**. The plugin needs `pw-play` (PipeWire), `paplay` (PulseAudio) or `aplay` (ALSA) in `/usr/bin`.
 
 ## Releases (automatic)
 
-Every push to `main` that changes the plugin folder (or `build-zip.sh`) triggers [`.github/workflows/release.yml`](.github/workflows/release.yml), which:
+Every push to `main` that changes the plugin folder, the Rust sources (`src/`, `Cargo.*`) or `build-zip.sh` triggers [`.github/workflows/release.yml`](.github/workflows/release.yml), which:
 
-1. works out the next version with `tools/next-version.py` from the [Conventional Commits](https://www.conventionalcommits.org/) messages since the last tag: `fix:` and anything else bump the patch number, `feat:` bumps minor, and `type!:` or `BREAKING CHANGE` bumps major. If you raise `Version` in `manifest.json` yourself, that version is used as it is.
-2. writes the version into `manifest.json` and commits it back to `main` (`chore(release): vX.Y.Z`),
-3. builds `dist/WaterReminder.zip` and publishes it as GitHub Release `vX.Y.Z`.
+1. runs the tests and builds the binary for x86_64 and aarch64 Linux,
+2. works out the next version with `tools/next-version.py` from the [Conventional Commits](https://www.conventionalcommits.org/) messages since the last tag: `fix:` and anything else bump the patch number, `feat:` bumps minor, and `type!:` or `BREAKING CHANGE` bumps major. If you raise `Version` in `manifest.json` yourself, that version is used as it is.
+3. writes the version into `manifest.json` and commits it back to `main` (`chore(release): vX.Y.Z`),
+4. builds `dist/WaterReminder.zip` and publishes it as GitHub Release `vX.Y.Z`.
 
 OpenDeck's plugin store installs the zip from the latest release, and the download link at the top of this README always points to it.
 
 Local commands:
 
 ```bash
-./build-zip.sh             # dist/WaterReminder.zip (the version comes from manifest.json)
+cargo test --release       # unit tests + a protocol test that plays OpenDeck against the binary
+./build-zip.sh             # builds the binary, then dist/WaterReminder.zip (version from manifest.json)
 tools/make-icons.sh        # renders every icon SVG to PNG (1x + @2x) and docs/store-icon.png
 python3 tools/next-version.py   # prints the version the next release would get
 ```
 
-Animation preview: `node tools/preview.js /tmp/preview` renders every animation state to PNG frames + `preview.gif` (needs rsvg-convert + ImageMagick).
+Animation preview: `node tools/preview.js /tmp/preview` renders every animation state to PNG frames + `preview.gif` with the release binary (needs rsvg-convert + ImageMagick).
 
 ## How it works
 
-`run.sh` starts `plugin.js` with the host Node and clears any AppImage/Flatpak environment first. `plugin.js` talks to OpenDeck over the Stream Deck SDK v2 WebSocket protocol. `render.js` is a pure frame renderer: given a state and a time, it returns a 144×144 SVG. The plugin pushes frames with `setImage` at about 15 fps during the refill and alert animations and about 7 fps while the glass drains, and it skips frames that have not changed.
+The plugin is a Rust binary built on the [`openaction`](https://crates.io/crates/openaction) crate, which handles the OpenAction WebSocket protocol. `src/main.rs` implements the action's events and a ~15 fps timer. `src/reminder.rs` holds each key's timer and count and handles the press and hold gestures. `src/render.rs` is a pure frame renderer: given a state and a time, it returns a 144×144 SVG. The plugin pushes frames with `setImage` at about 15 fps during the refill and alert animations and about 7 fps while the glass drains, and it skips frames that have not changed. `src/sound.rs` synthesises the sounds into two small WAV files in the temp folder and plays them with the system player.
 
 ## Repo layout
 
 ```
-├── .github/workflows/release.yml # auto version + zip + GitHub Release on push to main
-├── build-zip.sh                 # packages the plugin into dist/WaterReminder.zip
+├── .github/workflows/release.yml # test, build, auto version + zip + GitHub Release on push to main
+├── Cargo.toml / Cargo.lock      # Rust package
+├── src/
+│   ├── main.rs                  # OpenAction action, frame timer, dev commands
+│   ├── reminder.rs              # timer/count state, press + hold gestures
+│   ├── render.rs                # animated SVG frames (waves, pour, alert)
+│   └── sound.rs                 # synthesised alert/drink sounds
+├── tests/protocol.rs            # fake OpenDeck server driving the real binary
+├── build-zip.sh                 # builds the binary and packages dist/WaterReminder.zip
 ├── docs/                        # preview GIF, state strip, store icon
 ├── tools/
 │   ├── next-version.py          # next release version from Conventional Commits
@@ -116,10 +127,7 @@ Animation preview: `node tools/preview.js /tmp/preview` renders every animation 
 │   └── preview.js               # offline frame/GIF renderer
 └── io.github.mspiechowicz.waterreminder.sdPlugin/
     ├── manifest.json            # plugin + action definition
-    ├── run.sh                   # launcher: finds Node ≥ 22, scrubs AppImage/Flatpak env
-    ├── plugin.js                # SDK v2 protocol, timer/count state, sound
-    ├── render.js                # animated SVG frames (waves, pour, alert)
-    ├── sound.js                 # synthesised alert/drink sounds
+    ├── <target>/bin/waterreminder # the binary (built, not in git)
     ├── pi/inspector.html        # settings panel
     ├── icon.svg / icon.png      # plugin icon (+ @2x)
     └── icons/                   # action list icon + default key image (SVG + PNG)
