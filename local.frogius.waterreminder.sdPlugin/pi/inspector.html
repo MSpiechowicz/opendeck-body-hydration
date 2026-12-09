@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8" />
+<title>Water Reminder</title>
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0; padding: 10px 12px; font: 13px/1.4 system-ui, sans-serif; color: #e8eaed; background: transparent; }
+  .row { display: grid; grid-template-columns: 120px 1fr auto; align-items: center; gap: 8px; margin: 8px 0; }
+  label { color: #9aa0a6; }
+  input[type=range] { width: 100%; accent-color: #4cc2ff; }
+  input[type=checkbox] { accent-color: #4cc2ff; width: 16px; height: 16px; }
+  .val { min-width: 54px; text-align: right; font-weight: 600; color: #4cc2ff; }
+  .buttons { display: flex; gap: 8px; margin-top: 12px; }
+  button { flex: 1; padding: 6px 8px; border-radius: 6px; border: 1px solid #3a3f4b; background: #23262e; color: #e8eaed; cursor: pointer; }
+  button:hover { border-color: #4cc2ff; }
+  .status { margin-top: 12px; color: #9aa0a6; }
+  .status b { color: #e8eaed; }
+  .hint { margin-top: 6px; color: #6b7280; font-size: 12px; }
+</style>
+</head>
+<body>
+  <div class="row">
+    <label for="interval">Remind every</label>
+    <input type="range" id="interval" min="5" max="180" step="5" value="60" />
+    <span class="val" id="intervalVal">60 min</span>
+  </div>
+  <div class="row">
+    <label for="goal">Daily goal</label>
+    <input type="range" id="goal" min="1" max="20" step="1" value="8" />
+    <span class="val" id="goalVal">8</span>
+  </div>
+  <div class="row">
+    <label for="sound">Sound</label>
+    <input type="checkbox" id="sound" checked />
+    <span></span>
+  </div>
+  <div class="buttons">
+    <button id="test">Test alert</button>
+    <button id="testDrink">Test drink</button>
+    <button id="reset">Reset today</button>
+  </div>
+  <div class="status" id="status"></div>
+  <div class="hint">Press the key after drinking to refill the glass. Hold it ~1&nbsp;s to undo.</div>
+
+<script>
+let ws, uuid, action;
+const $ = (id) => document.getElementById(id);
+
+function sendToPlugin(payload) {
+  if (ws && ws.readyState === 1) ws.send(JSON.stringify({ event: "sendToPlugin", action, context: uuid, payload }));
+}
+
+function show(s) {
+  if (!s) return;
+  if (s.interval != null) { $("interval").value = s.interval; $("intervalVal").textContent = s.interval + " min"; }
+  if (s.goal != null) { $("goal").value = s.goal; $("goalVal").textContent = s.goal; }
+  if (s.sound != null) $("sound").checked = !!s.sound;
+  if (s.count != null) {
+    const last = s.lastDrank ? new Date(s.lastDrank).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "–";
+    $("status").innerHTML = `Today: <b>${s.count}/${s.goal}</b> glasses · last drink <b>${last}</b>`;
+  }
+}
+
+function pushConfig() {
+  $("intervalVal").textContent = $("interval").value + " min";
+  $("goalVal").textContent = $("goal").value;
+  sendToPlugin({ type: "config", interval: +$("interval").value, goal: +$("goal").value, sound: $("sound").checked });
+}
+
+$("interval").addEventListener("input", () => { $("intervalVal").textContent = $("interval").value + " min"; });
+$("goal").addEventListener("input", () => { $("goalVal").textContent = $("goal").value; });
+$("interval").addEventListener("change", pushConfig);
+$("goal").addEventListener("change", pushConfig);
+$("sound").addEventListener("change", pushConfig);
+$("test").addEventListener("click", () => sendToPlugin({ type: "testSound", kind: "alert" }));
+$("testDrink").addEventListener("click", () => sendToPlugin({ type: "testSound", kind: "drink" }));
+$("reset").addEventListener("click", () => sendToPlugin({ type: "resetCount" }));
+
+// Entry point called by OpenDeck / Stream Deck.
+function connectElgatoStreamDeckSocket(inPort, inUUID, inRegisterEvent, inInfo, inActionInfo) {
+  uuid = inUUID;
+  let info = {};
+  try { info = typeof inActionInfo === "string" ? JSON.parse(inActionInfo) : inActionInfo || {}; } catch {}
+  action = info.action;
+  show(info.payload && info.payload.settings);
+  ws = new WebSocket("ws://127.0.0.1:" + inPort);
+  ws.onopen = () => ws.send(JSON.stringify({ event: inRegisterEvent, uuid: inUUID }));
+  ws.onmessage = (e) => {
+    let m; try { m = JSON.parse(e.data); } catch { return; }
+    if (m.event === "sendToPropertyInspector" && m.payload && m.payload.type === "state") show(m.payload.settings);
+    else if (m.event === "didReceiveSettings") show(m.payload && m.payload.settings);
+  };
+}
+</script>
+</body>
+</html>

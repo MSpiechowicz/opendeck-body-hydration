@@ -1,0 +1,42 @@
+{
+  "Name": "WaterReminder",
+  "Description": "Animated glass of water that slowly drains over your reminder interval. When it is empty the key pulses DRINK! — press it after drinking to refill. Daily glass counter, optional sound. Linux, zero dependencies.",
+  "Author": "frogius",
+  "Version": "1.0.0",
+  "Icon": "icon",
+  "Category": "Water Reminder",
+  "CategoryIcon": "icon",
+  "SDKVersion": 2,
+  "CodePath": "run.sh",
+  "CodePathLin": "run.sh",
+  "Software": {
+    "MinimumVersion": "6.0"
+  },
+  "OS": [
+    {
+      "Platform": "linux",
+      "MinimumVersion": "0"
+    }
+  ],
+  "Actions": [
+    {
+      "Name": "Water Reminder",
+      "UUID": "local.frogius.waterreminder.glass",
+      "Icon": "icons/glass",
+      "Tooltip": "Glass drains over the interval; press after drinking to refill (hold to undo)",
+      "PropertyInspectorPath": "pi/inspector.html",
+      "Controllers": [
+        "Keypad"
+      ],
+      "SupportedInMultiActions": false,
+      "DisableAutomaticStates": true,
+      "States": [
+        {
+          "Image": "icons/key-glass",
+          "Title": "",
+          "ShowTitle": false
+        }
+      ]
+    }
+  ]
+}
