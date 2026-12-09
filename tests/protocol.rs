@@ -8,7 +8,7 @@ use serde_json::{Value, json};
 use tokio::net::TcpListener;
 use tokio_tungstenite::{WebSocketStream, accept_async, tungstenite::Message};
 
-const ACTION: &str = "io.github.mspiechowicz.waterreminder.glass";
+const ACTION: &str = "io.github.mspiechowicz.bodyhydration.glass";
 const CTX: &str = "dev.Keypad.0.0";
 
 type Ws = WebSocketStream<tokio::net::TcpStream>;
@@ -47,9 +47,9 @@ async fn talks_openaction() {
 	let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
 	let port = listener.local_addr().unwrap().port().to_string();
 	let info = json!({ "application": { "platform": "linux", "version": "test" },
-		"plugin": { "uuid": "io.github.mspiechowicz.waterreminder", "version": "0" }, "devices": [] });
-	let mut child = tokio::process::Command::new(env!("CARGO_BIN_EXE_waterreminder"))
-		.args(["-port", &port, "-pluginUUID", "io.github.mspiechowicz.waterreminder", "-registerEvent", "registerPlugin"])
+		"plugin": { "uuid": "io.github.mspiechowicz.bodyhydration", "version": "0" }, "devices": [] });
+	let mut child = tokio::process::Command::new(env!("CARGO_BIN_EXE_bodyhydration"))
+		.args(["-port", &port, "-pluginUUID", "io.github.mspiechowicz.bodyhydration", "-registerEvent", "registerPlugin"])
 		.arg("-info")
 		.arg(info.to_string())
 		.kill_on_drop(true)
@@ -59,7 +59,7 @@ async fn talks_openaction() {
 	let mut ws = accept_async(stream).await.unwrap();
 
 	let reg = recv(&mut ws).await;
-	assert_eq!(reg, json!({ "event": "registerPlugin", "uuid": "io.github.mspiechowicz.waterreminder" }));
+	assert_eq!(reg, json!({ "event": "registerPlugin", "uuid": "io.github.mspiechowicz.bodyhydration" }));
 
 	// A key that drank 10 minutes ago, 2 glasses today: settings survive the restart.
 	let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_millis() as i64;

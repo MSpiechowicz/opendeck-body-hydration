@@ -1,12 +1,12 @@
-# opendeck-water-reminder
+# opendeck-body-hydration
 
-**Water Reminder** is a plugin for [OpenDeck](https://github.com/nekename/OpenDeck) that puts an animated glass of water on a Stream Deck key. Over your reminder interval the water slowly drains away. When the glass is empty, the key starts pulsing **DRINK!**. Press it after you drink and the glass refills. It is a small native Linux binary built on the [OpenAction API Rust crate](https://github.com/OpenActionAPI/rust), so there is nothing else to install.
+**Body Hydration** is a plugin for [OpenDeck](https://github.com/nekename/OpenDeck) that puts an animated glass of water on a Stream Deck key. Over your reminder interval the water slowly drains away. When the glass is empty, the key starts pulsing **DRINK!**. Press it after you drink and the glass refills. It is a small native Linux binary built on the [OpenAction API Rust crate](https://github.com/OpenActionAPI/rust), so there is nothing else to install.
 
 ![animation preview](docs/preview.gif)
 
 ![states: full, half, almost empty, DRINK!, refilling, refilled](docs/states.png)
 
-⬇️ **Download ready-to-install zip:** [`WaterReminder.zip`](https://github.com/MSpiechowicz/opendeck-water-reminder/releases/latest/download/WaterReminder.zip) (always the latest version; release notes and older versions are on the [Releases page](https://github.com/MSpiechowicz/opendeck-water-reminder/releases/latest)). See [Installation](#installation) below.
+⬇️ **Download ready-to-install zip:** [`BodyHydration.zip`](https://github.com/MSpiechowicz/opendeck-body-hydration/releases/latest/download/BodyHydration.zip) (always the latest version; release notes and older versions are on the [Releases page](https://github.com/MSpiechowicz/opendeck-body-hydration/releases/latest)). See [Installation](#installation) below.
 
 ## What it does
 
@@ -35,15 +35,15 @@ The daily count resets at local midnight and turns green when you reach your goa
 
 ### Option A: from OpenDeck's plugin store (once listed)
 
-The plugin is submitted to the [OpenAction plugin catalogue](https://github.com/OpenActionAPI/plugins). Once it is accepted, open **Plugins** in OpenDeck, search for **Water Reminder** and click install.
+The plugin is submitted to the [OpenAction plugin catalogue](https://github.com/OpenActionAPI/plugins). Once it is accepted, open **Plugins** in OpenDeck, search for **Body Hydration** and click install.
 
 ### Option B: from the zip
 
-1. **Download the zip:** [`WaterReminder.zip`](https://github.com/MSpiechowicz/opendeck-water-reminder/releases/latest/download/WaterReminder.zip).
-   It always points to the latest release. The [Releases page](https://github.com/MSpiechowicz/opendeck-water-reminder/releases/latest) has the version number, release notes and older versions.
+1. **Download the zip:** [`BodyHydration.zip`](https://github.com/MSpiechowicz/opendeck-body-hydration/releases/latest/download/BodyHydration.zip).
+   It always points to the latest release. The [Releases page](https://github.com/MSpiechowicz/opendeck-body-hydration/releases/latest) has the version number, release notes and older versions.
 2. **Install it in OpenDeck:** open OpenDeck and go to **Plugins → Install from file**, then pick the downloaded zip.
-   Don't unpack it first. The zip has the `io.github.mspiechowicz.waterreminder.sdPlugin/` folder at its root, which is the layout OpenDeck expects.
-3. **Put it on a key:** find the **Water Reminder** category in the action list and drag **Water Reminder** onto a key. You don't need to restart anything.
+   Don't unpack it first. The zip has the `io.github.mspiechowicz.bodyhydration.sdPlugin/` folder at its root, which is the layout OpenDeck expects.
+3. **Put it on a key:** find the **Body Hydration** category in the action list and drag **Body Hydration** onto a key. You don't need to restart anything.
 4. **Set it up (optional):** select the key to open its settings. Choose the interval and your daily goal, and use **Test alert** to check the sound.
 
 To update, download the newer zip and install it the same way.
@@ -54,32 +54,32 @@ Needs a Rust toolchain ([rustup](https://rustup.rs)).
 
 ```bash
 # 1. Clone the repo, build the binary into the plugin folder and link it into OpenDeck
-git clone https://github.com/MSpiechowicz/opendeck-water-reminder.git
-cd opendeck-water-reminder
-./build-zip.sh   # builds target/release/waterreminder and copies it into the plugin folder
-ln -s "$PWD/io.github.mspiechowicz.waterreminder.sdPlugin" ~/.config/opendeck/plugins/
+git clone https://github.com/MSpiechowicz/opendeck-body-hydration.git
+cd opendeck-body-hydration
+./build-zip.sh   # builds target/release/bodyhydration and copies it into the plugin folder
+ln -s "$PWD/io.github.mspiechowicz.bodyhydration.sdPlugin" ~/.config/opendeck/plugins/
 
 # (or copy the folder instead of linking it:
-#  cp -r io.github.mspiechowicz.waterreminder.sdPlugin ~/.config/opendeck/plugins/ )
+#  cp -r io.github.mspiechowicz.bodyhydration.sdPlugin ~/.config/opendeck/plugins/ )
 
 # 2. Restart OpenDeck
 pkill -x opendeck || true
 setsid opendeck >/dev/null 2>&1 &
 ```
 
-Then add **Water Reminder** to a key, as in step 3 above. With a symlink, `git pull`, `./build-zip.sh` and an OpenDeck restart are all you need to update.
+Then add **Body Hydration** to a key, as in step 3 above. With a symlink, `git pull`, `./build-zip.sh` and an OpenDeck restart are all you need to update.
 
-> The folder is named after the plugin UUID (`io.github.mspiechowicz.waterreminder`), because OpenDeck requires the directory name to match the UUID in `manifest.json`.
+> The folder is named after the plugin UUID (`io.github.mspiechowicz.bodyhydration`), because OpenDeck requires the directory name to match the UUID in `manifest.json`.
 
-### Replacing the old Water Reminder plugin
+### Upgrading from Water Reminder
 
-If you installed an early build with the ID `local.frogius.waterreminder`, remove it: this release uses the new ID `io.github.mspiechowicz.waterreminder`, so put the key on your deck again after installing.
+The plugin used to be called **Water Reminder**, with the ID `io.github.mspiechowicz.waterreminder`. Since the rename to **Body Hydration** it has a new ID, `io.github.mspiechowicz.bodyhydration`, so OpenDeck treats it as a separate plugin: put the key on your deck again after installing (its interval and goal start from the defaults), then remove **Water Reminder** on OpenDeck's **Plugins** page.
 
-If you have the old `com.carlesbalsach.waterreminder` plugin installed, remove it on OpenDeck's **Plugins** page, or delete `~/.config/opendeck/plugins/com.carlesbalsach.waterreminder.sdPlugin` and restart OpenDeck. The two plugins can run side by side, so removing the old one is optional.
+The older third-party `com.carlesbalsach.waterreminder` plugin can stay installed alongside, or be removed the same way.
 
 ### Troubleshooting
 
-- **The key stays on the static glass image:** the plugin binary did not start. Look at `~/.local/share/opendeck/logs/plugins/io.github.mspiechowicz.waterreminder.sdPlugin.log`. A source checkout needs `./build-zip.sh` first, which puts the binary into the plugin folder.
+- **The key stays on the static glass image:** the plugin binary did not start. Look at `~/.local/share/opendeck/logs/plugins/io.github.mspiechowicz.bodyhydration.sdPlugin.log`. A source checkout needs `./build-zip.sh` first, which puts the binary into the plugin folder.
 - **No sound:** check that **Sound** is on in the key's settings and press **Test alert**. The plugin needs `pw-play` (PipeWire), `paplay` (PulseAudio) or `aplay` (ALSA) in `/usr/bin`.
 
 ## Releases (automatic)
@@ -89,7 +89,7 @@ Every push to `main` that changes the plugin folder, the Rust sources (`src/`, `
 1. runs the tests and builds the binary for x86_64 and aarch64 Linux,
 2. works out the next version with `tools/next-version.py` from the [Conventional Commits](https://www.conventionalcommits.org/) messages since the last tag: `fix:` and anything else bump the patch number, `feat:` bumps minor, and `type!:` or `BREAKING CHANGE` bumps major. If you raise `Version` in `manifest.json` yourself, that version is used as it is.
 3. writes the version into `manifest.json` and commits it back to `main` (`chore(release): vX.Y.Z`),
-4. builds `dist/WaterReminder.zip` and publishes it as GitHub Release `vX.Y.Z`.
+4. builds `dist/BodyHydration.zip` and publishes it as GitHub Release `vX.Y.Z`.
 
 OpenDeck's plugin store installs the zip from the latest release, and the download link at the top of this README always points to it.
 
@@ -97,7 +97,7 @@ Local commands:
 
 ```bash
 cargo test --release       # unit tests + a protocol test that plays OpenDeck against the binary
-./build-zip.sh             # builds the binary, then dist/WaterReminder.zip (version from manifest.json)
+./build-zip.sh             # builds the binary, then dist/BodyHydration.zip (version from manifest.json)
 tools/make-icons.sh        # renders every icon SVG to PNG (1x + @2x) and docs/store-icon.png
 python3 tools/next-version.py   # prints the version the next release would get
 ```
@@ -119,15 +119,15 @@ The plugin is a Rust binary built on the [`openaction`](https://crates.io/crates
 │   ├── render.rs                # animated SVG frames (waves, pour, alert)
 │   └── sound.rs                 # synthesised alert/drink sounds
 ├── tests/protocol.rs            # fake OpenDeck server driving the real binary
-├── build-zip.sh                 # builds the binary and packages dist/WaterReminder.zip
+├── build-zip.sh                 # builds the binary and packages dist/BodyHydration.zip
 ├── docs/                        # preview GIF, state strip, store icon
 ├── tools/
 │   ├── next-version.py          # next release version from Conventional Commits
 │   ├── make-icons.sh            # SVG -> PNG icons
 │   └── preview.js               # offline frame/GIF renderer
-└── io.github.mspiechowicz.waterreminder.sdPlugin/
+└── io.github.mspiechowicz.bodyhydration.sdPlugin/
     ├── manifest.json            # plugin + action definition
-    ├── <target>/bin/waterreminder # the binary (built, not in git)
+    ├── <target>/bin/bodyhydration # the binary (built, not in git)
     ├── pi/inspector.html        # settings panel
     ├── icon.svg / icon.png      # plugin icon (+ @2x)
     └── icons/                   # action list icon + default key image (SVG + PNG)

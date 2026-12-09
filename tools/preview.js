@@ -4,7 +4,7 @@
 const fs = require("node:fs");
 const path = require("node:path");
 const { execFileSync } = require("node:child_process");
-const BIN = path.join(__dirname, "..", "target", "release", "waterreminder");
+const BIN = path.join(__dirname, "..", "target", "release", "bodyhydration");
 const renderKey = (state, t) =>
   execFileSync(BIN, ["--render-key"], { input: JSON.stringify({ state, t }) + "\n" }).toString().trimEnd();
 const out = process.argv[2] || "preview";

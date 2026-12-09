@@ -157,8 +157,8 @@ pub fn drink_wav() -> Vec<u8> {
 
 fn file(kind: Sound) -> PathBuf {
 	std::env::temp_dir().join(match kind {
-		Sound::Alert => "opendeck-waterreminder-alert.wav",
-		Sound::Drink => "opendeck-waterreminder-drink.wav",
+		Sound::Alert => "opendeck-bodyhydration-alert.wav",
+		Sound::Drink => "opendeck-bodyhydration-drink.wav",
 	})
 }
 

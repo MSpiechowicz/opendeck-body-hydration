@@ -1,4 +1,4 @@
-//! Frame renderer for the water reminder key (144x144 SVG). Pure functions: the same
+//! Frame renderer for the Body Hydration key (144x144 SVG). Pure functions: the same
 //! (state, t) always gives the same frame, so the plugin just calls `render_key` on a timer.
 
 use std::f64::consts::PI;

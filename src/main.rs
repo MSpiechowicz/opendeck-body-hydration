@@ -1,4 +1,4 @@
-//! WaterReminder for OpenDeck: an animated glass of water on a deck key that slowly
+//! BodyHydration for OpenDeck: an animated glass of water on a deck key that slowly
 //! drains over the reminder interval. When it is empty the key turns into a pulsing
 //! "DRINK!" alert; press the key after drinking to refill it (+1 to today's count).
 //! Hold the key: let go after ~1 s to undo the last drink, or keep holding for 3 s to
@@ -42,11 +42,11 @@ async fn apply(instance: &Instance, fx: Vec<Fx>) -> OpenActionResult<()> {
 	Ok(())
 }
 
-struct WaterReminder;
+struct BodyHydration;
 
 #[async_trait]
-impl Action for WaterReminder {
-	const UUID: &'static str = "io.github.mspiechowicz.waterreminder.glass";
+impl Action for BodyHydration {
+	const UUID: &'static str = "io.github.mspiechowicz.bodyhydration.glass";
 	type Settings = Value;
 
 	async fn will_appear(&self, instance: &Instance, settings: &Value) -> OpenActionResult<()> {
@@ -150,7 +150,7 @@ impl log::Log for StderrLog {
 	}
 	fn log(&self, r: &log::Record) {
 		if self.enabled(r.metadata()) {
-			eprintln!("[waterreminder] {}: {}", r.level(), r.args());
+			eprintln!("[bodyhydration] {}: {}", r.level(), r.args());
 		}
 	}
 	fn flush(&self) {}
@@ -211,7 +211,7 @@ async fn main() {
 	if let Err(e) = sound::write_sounds() {
 		log::error!("sound file: {e}");
 	}
-	openaction::register_action(WaterReminder).await;
+	openaction::register_action(BodyHydration).await;
 	tokio::spawn(tick_loop());
 	// OpenDeck owns our lifetime: run() returns when it closes the connection.
 	if let Err(e) = run(args).await {
