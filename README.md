@@ -6,7 +6,7 @@
 
 ![states: full, half, almost empty, DRINK!, refilling, refilled](docs/states.png)
 
-⬇️ **Download ready-to-install zip:** [`WaterReminder-v1.0.0.zip`](https://github.com/MSpiechowicz/opendeck-water-reminder/raw/main/dist/WaterReminder-v1.0.0.zip) (direct download; the file itself is at [`dist/WaterReminder-v1.0.0.zip`](https://github.com/MSpiechowicz/opendeck-water-reminder/blob/main/dist/WaterReminder-v1.0.0.zip)). See [Installation](#installation) below.
+⬇️ **Download ready-to-install zip:** [`WaterReminder.zip`](https://github.com/MSpiechowicz/opendeck-water-reminder/releases/latest/download/WaterReminder.zip) (always the latest version; release notes and older versions are on the [Releases page](https://github.com/MSpiechowicz/opendeck-water-reminder/releases/latest)). See [Installation](#installation) below.
 
 ## What it does
 
@@ -34,27 +34,31 @@ The daily count resets at local midnight and turns green when you reach your goa
 
 ## Installation
 
-### Option A: from the zip (easiest)
+### Option A: from OpenDeck's plugin store (once listed)
 
-1. **Download the zip:** [`WaterReminder-v1.0.0.zip`](https://github.com/MSpiechowicz/opendeck-water-reminder/raw/main/dist/WaterReminder-v1.0.0.zip).
-   You can also open [`dist/WaterReminder-v1.0.0.zip`](https://github.com/MSpiechowicz/opendeck-water-reminder/blob/main/dist/WaterReminder-v1.0.0.zip) on GitHub and click **Download raw file**.
+The plugin is submitted to the [OpenAction plugin catalogue](https://github.com/OpenActionAPI/plugins). Once it is accepted, open **Plugins** in OpenDeck, search for **WaterReminder** and click install.
+
+### Option B: from the zip
+
+1. **Download the zip:** [`WaterReminder.zip`](https://github.com/MSpiechowicz/opendeck-water-reminder/releases/latest/download/WaterReminder.zip).
+   It always points to the latest release. The [Releases page](https://github.com/MSpiechowicz/opendeck-water-reminder/releases/latest) has the version number, release notes and older versions.
 2. **Install it in OpenDeck:** open OpenDeck and go to **Plugins → Install from file**, then pick the downloaded zip.
-   Don't unpack it first. The zip has the `local.frogius.waterreminder.sdPlugin/` folder at its root, which is the layout OpenDeck expects.
+   Don't unpack it first. The zip has the `io.github.mspiechowicz.waterreminder.sdPlugin/` folder at its root, which is the layout OpenDeck expects.
 3. **Put it on a key:** find the **Water Reminder** category in the action list and drag **Water Reminder** onto a key. You don't need to restart anything.
 4. **Set it up (optional):** select the key to open its settings. Choose the interval and your daily goal, and use **Test alert** to check the sound.
 
 To update, download the newer zip and install it the same way.
 
-### Option B: from source (git clone)
+### Option C: from source (git clone)
 
 ```bash
 # 1. Clone the repo and link the plugin into OpenDeck's plugins directory
 git clone https://github.com/MSpiechowicz/opendeck-water-reminder.git
 cd opendeck-water-reminder
-ln -s "$PWD/local.frogius.waterreminder.sdPlugin" ~/.config/opendeck/plugins/
+ln -s "$PWD/io.github.mspiechowicz.waterreminder.sdPlugin" ~/.config/opendeck/plugins/
 
 # (or copy the folder instead of linking it:
-#  cp -r local.frogius.waterreminder.sdPlugin ~/.config/opendeck/plugins/ )
+#  cp -r io.github.mspiechowicz.waterreminder.sdPlugin ~/.config/opendeck/plugins/ )
 
 # 2. Restart OpenDeck
 pkill -x opendeck || true
@@ -63,9 +67,11 @@ setsid opendeck >/dev/null 2>&1 &
 
 Then add **Water Reminder** to a key, as in step 3 above. With a symlink, `git pull` and an OpenDeck restart are all you need to update.
 
-> The folder is named after the plugin UUID (`local.frogius.waterreminder`), because OpenDeck requires the directory name to match the UUID in `manifest.json`.
+> The folder is named after the plugin UUID (`io.github.mspiechowicz.waterreminder`), because OpenDeck requires the directory name to match the UUID in `manifest.json`.
 
 ### Replacing the old Water Reminder plugin
+
+If you installed an early build with the ID `local.frogius.waterreminder`, remove it: this release uses the new ID `io.github.mspiechowicz.waterreminder`, so put the key on your deck again after installing.
 
 If you have the old `com.carlesbalsach.waterreminder` plugin installed, remove it on OpenDeck's **Plugins** page, or delete `~/.config/opendeck/plugins/com.carlesbalsach.waterreminder.sdPlugin` and restart OpenDeck. The two plugins can run side by side, so removing the old one is optional.
 
@@ -74,12 +80,25 @@ If you have the old `com.carlesbalsach.waterreminder` plugin installed, remove i
 - **The key stays on the static glass image:** the plugin couldn't find Node.js ≥ 22. Check `node --version`. If Node is somewhere unusual, start OpenDeck with `WATER_NODE=/path/to/node`.
 - **No sound:** check that **Sound** is on in the key's settings and press **Test alert**. The plugin needs `pw-play` (PipeWire), `paplay` (PulseAudio) or `aplay` (ALSA) in `/usr/bin`.
 
-## Development
+## Releases (automatic)
+
+Every push to `main` that changes the plugin folder (or `build-zip.sh`) triggers [`.github/workflows/release.yml`](.github/workflows/release.yml), which:
+
+1. works out the next version with `tools/next-version.py` from the [Conventional Commits](https://www.conventionalcommits.org/) messages since the last tag: `fix:` and anything else bump the patch number, `feat:` bumps minor, and `type!:` or `BREAKING CHANGE` bumps major. If you raise `Version` in `manifest.json` yourself, that version is used as it is.
+2. writes the version into `manifest.json` and commits it back to `main` (`chore(release): vX.Y.Z`),
+3. builds `dist/WaterReminder.zip` and publishes it as GitHub Release `vX.Y.Z`.
+
+OpenDeck's plugin store installs the zip from the latest release, and the download link at the top of this README always points to it.
+
+Local commands:
 
 ```bash
-./build-zip.sh                      # dist/WaterReminder-v<version>.zip
-node tools/preview.js /tmp/preview  # renders every animation state to PNG frames + preview.gif (needs rsvg-convert + ImageMagick)
+./build-zip.sh             # dist/WaterReminder.zip (the version comes from manifest.json)
+tools/make-icons.sh        # renders every icon SVG to PNG (1x + @2x) and docs/store-icon.png
+python3 tools/next-version.py   # prints the version the next release would get
 ```
+
+Animation preview: `node tools/preview.js /tmp/preview` renders every animation state to PNG frames + `preview.gif` (needs rsvg-convert + ImageMagick).
 
 ## How it works
 
@@ -88,19 +107,22 @@ node tools/preview.js /tmp/preview  # renders every animation state to PNG frame
 ## Repo layout
 
 ```
-├── build-zip.sh                 # packages the plugin into dist/WaterReminder-v<version>.zip
-├── dist/                        # ready-to-install zip
-├── docs/                        # preview GIF + state strip for this README
-├── tools/preview.js             # offline frame/GIF renderer
-└── local.frogius.waterreminder.sdPlugin/
+├── .github/workflows/release.yml # auto version + zip + GitHub Release on push to main
+├── build-zip.sh                 # packages the plugin into dist/WaterReminder.zip
+├── docs/                        # preview GIF, state strip, store icon
+├── tools/
+│   ├── next-version.py          # next release version from Conventional Commits
+│   ├── make-icons.sh            # SVG -> PNG icons
+│   └── preview.js               # offline frame/GIF renderer
+└── io.github.mspiechowicz.waterreminder.sdPlugin/
     ├── manifest.json            # plugin + action definition
     ├── run.sh                   # launcher: finds Node ≥ 22, scrubs AppImage/Flatpak env
     ├── plugin.js                # SDK v2 protocol, timer/count state, sound
     ├── render.js                # animated SVG frames (waves, pour, alert)
     ├── sound.js                 # synthesised alert/drink sounds
     ├── pi/inspector.html        # settings panel
-    ├── icon.svg                 # plugin icon
-    └── icons/                   # action list icon + default key image
+    ├── icon.svg / icon.png      # plugin icon (+ @2x)
+    └── icons/                   # action list icon + default key image (SVG + PNG)
 ```
 
 ## License

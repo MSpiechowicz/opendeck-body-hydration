@@ -3,7 +3,7 @@
 const fs = require("node:fs");
 const path = require("node:path");
 const { execFileSync } = require("node:child_process");
-const { renderKey } = require("../local.frogius.waterreminder.sdPlugin/render.js");
+const { renderKey } = require("../io.github.mspiechowicz.waterreminder.sdPlugin/render.js");
 const out = process.argv[2] || "preview";
 fs.mkdirSync(out, { recursive: true });
 const frames = [];

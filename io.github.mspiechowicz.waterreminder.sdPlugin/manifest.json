@@ -21,7 +21,7 @@
   "Actions": [
     {
       "Name": "Water Reminder",
-      "UUID": "local.frogius.waterreminder.glass",
+      "UUID": "io.github.mspiechowicz.waterreminder.glass",
       "Icon": "icons/glass",
       "Tooltip": "Glass drains over the interval; press after drinking to refill (hold to undo)",
       "PropertyInspectorPath": "pi/inspector.html",
