@@ -84,20 +84,21 @@ function frame(inner, border, borderOpacity = 0.9, fillOpacity = 0.1) {
 
 function fmtRemaining(sec) {
   sec = Math.max(0, Math.ceil(sec));
-  if (sec >= 3600) {
-    const h = Math.floor(sec / 3600);
-    const m = Math.floor((sec % 3600) / 60);
-    return `${h}h${String(m).padStart(2, "0")}`;
-  }
-  if (sec >= 60) return `${Math.ceil(sec / 60)}m`;
-  return `${sec}s`;
+  if (sec < 60) return `${sec}s`;
+  // Round up to whole minutes first, then pick the format, so 60 minutes is always
+  // "1h00m" (never "60m") and the text does not change format mid-countdown.
+  const min = Math.ceil(sec / 60);
+  if (min < 60) return `${min}m`;
+  return `${Math.floor(min / 60)}h${String(min % 60).padStart(2, "0")}m`;
 }
 
 function footer(main, mainColor, count, goal) {
   const done = goal > 0 && count >= goal;
+  // One fixed size in every state, so the text never jumps. Sized for the widest
+  // footer possible ("10h00m 40/40": 600 min interval, goal 40), which is 114 px wide.
   return `<text x="72" y="127" text-anchor="middle" font-family="sans-serif" font-weight="bold">` +
-    `<tspan fill="${mainColor}" font-size="20">${main}</tspan>` +
-    `<tspan fill="${done ? GREEN : MUTED}" font-size="14" dx="7">${count}/${goal}</tspan>` +
+    `<tspan fill="${mainColor}" font-size="19">${main}</tspan>` +
+    `<tspan fill="${done ? GREEN : MUTED}" font-size="13" dx="6">${count}/${goal}</tspan>` +
     `</text>`;
 }
 
@@ -185,7 +186,7 @@ function renderAlert(s, t) {
 
   const body = `<g transform="rotate(${f1(burst)} 72 104)">` + water(Y_EMPTY - 1, t, 0.8) + glass(TEXT) + `</g>`;
   const inner = body + drip +
-    `<text x="72" y="127" text-anchor="middle" font-family="sans-serif" font-weight="bold" font-size="21" fill="${RED}" fill-opacity="${f1(0.65 + pulse * 0.35)}">DRINK!</text>`;
+    `<text x="72" y="127" text-anchor="middle" font-family="sans-serif" font-weight="bold" font-size="19" fill="${RED}" fill-opacity="${f1(0.65 + pulse * 0.35)}">DRINK!</text>`;
   return frame(inner, RED, 0.5 + pulse * 0.5, 0.08 + pulse * 0.22);
 }
 
