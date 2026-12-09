@@ -1,6 +1,6 @@
 # opendeck-body-hydration
 
-**Body Hydration** is a plugin for [OpenDeck](https://github.com/nekename/OpenDeck) that puts an animated glass of water on a Stream Deck key. Over your reminder interval the water slowly drains away. When the glass is empty, the key starts pulsing **DRINK!**. Press it after you drink and the glass refills. It is a small native Linux binary built on the [OpenAction API Rust crate](https://github.com/OpenActionAPI/rust), so there is nothing else to install.
+**Body Hydration** is a plugin for [OpenDeck](https://github.com/nekename/OpenDeck) that puts an animated glass of your drink on a Stream Deck key: water, juice in any colour, cola, beer, tea, coffee, milk or lemonade. Over your reminder interval the water slowly drains away. When the glass is empty, the key starts pulsing **DRINK!**. Press it after you drink and the glass refills. It is a small native Linux binary built on the [OpenAction API Rust crate](https://github.com/OpenActionAPI/rust), so there is nothing else to install.
 
 ![animation preview](docs/preview.gif)
 
@@ -21,6 +21,8 @@ The daily count resets at local midnight and turns green when you reach your goa
 
 ### Settings (property inspector)
 
+- **Drink**: water, juice, cola, beer, tea, coffee, milk or lemonade, picked from tiles that show each drink as it looks on the key. Each has its own look: rising bubbles in cola, beer and lemonade, a foam head on beer, pulp in juice, crema on coffee, and a lemon wedge with ice in lemonade. The key's border takes the drink's colour (it still turns amber when the glass is nearly empty and red for **DRINK!**).
+- **Juice colour** (for juice): orange, apple, cherry, grape, pineapple, carrot, tomato, multivitamin, or any custom colour
 - **Remind every**: 5–180 min (default 60)
 - **Daily goal**: 1–20 glasses (default 8)
 - **Sound**: on/off. The plugin synthesises the sounds itself (water drops with a little room reverb, no audio files) and plays them through `pw-play`, `paplay` or `aplay`.

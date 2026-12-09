@@ -90,7 +90,7 @@ impl Action for BodyHydration {
 	}
 
 	async fn property_inspector_did_appear(&self, instance: &Instance, _: &Value) -> OpenActionResult<()> {
-		let fx = with_key(&instance.instance_id, |r| vec![r.inspector_state()]);
+		let fx = with_key(&instance.instance_id, |r| vec![r.inspector_state(), r.inspector_drinks()]);
 		apply(instance, fx).await
 	}
 
@@ -99,8 +99,13 @@ impl Action for BodyHydration {
 			let mut fx = Vec::new();
 			match payload.get("type").and_then(Value::as_str) {
 				Some("config") => {
-					r.apply_options(payload.get("interval"), payload.get("goal"), payload.get("sound"));
+					let juice = r.settings()["juice"].clone();
+					r.apply_options(payload);
 					r.rearm();
+					// The juice tile shows the chosen colour: redraw the tiles when it changes.
+					if r.settings()["juice"] != juice {
+						fx.push(r.inspector_drinks());
+					}
 				}
 				Some("resetCount") => fx.extend(r.reset_today()),
 				Some("testSound") => {
@@ -169,6 +174,13 @@ fn dev_command(args: &[String]) -> Option<i32> {
 				let _ = writeln!(out, "{svg}");
 			}
 		}
+		// The drink tiles and juice colours the settings panel gets, as JSON.
+		"--drinks" => {
+			let r = reminder::Reminder::new(&serde_json::json!({ "juice": args.get(2).map(String::as_str).unwrap_or(render::DEFAULT_JUICE) }));
+			if let reminder::Fx::ToInspector(v) = r.inspector_drinks() {
+				let _ = writeln!(out, "{v}");
+			}
+		}
 		"--render-icon" => {
 			let _ = writeln!(out, "{}", render::render_icon(args.get(2).map(String::as_str) != Some("list")));
 		}
@@ -189,6 +201,7 @@ fn state_from_json(v: &Value) -> render::KeyState {
 		_ => render::Mode::Idle,
 	};
 	let mut s = render::KeyState::new(mode, v["count"].as_i64().unwrap_or(0), v["goal"].as_i64().unwrap_or(0));
+	s.drink = render::Drink::by_id(v["drink"].as_str().unwrap_or("water"), v["juice"].as_str().unwrap_or(render::DEFAULT_JUICE));
 	(s.frac, s.from, s.progress, s.remaining, s.flash) = (f("frac"), f("from"), f("progress"), f("remaining"), f("flash"));
 	if let Some(h) = v.get("hold").filter(|h| h.is_object()) {
 		s.hold = Some(render::Hold {

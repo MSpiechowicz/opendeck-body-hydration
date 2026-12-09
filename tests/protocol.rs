@@ -94,6 +94,34 @@ async fn talks_openaction() {
 	// Property inspector: opening it gets the state, config changes the interval.
 	send(&mut ws, json!({ "event": "propertyInspectorDidAppear", "action": ACTION, "context": CTX, "device": "dev" })).await;
 	assert_eq!(expect(&mut ws, "sendToPropertyInspector").await["payload"]["settings"]["count"], 2);
+	let tiles = loop {
+		let m = expect(&mut ws, "sendToPropertyInspector").await;
+		if m["payload"]["type"] == "drinks" {
+			break m["payload"].clone();
+		}
+	};
+	let ids: Vec<&str> = tiles["drinks"].as_array().unwrap().iter().map(|d| d["id"].as_str().unwrap()).collect();
+	assert_eq!(ids, ["water", "juice", "cola", "beer", "tea", "coffee", "milk", "lemonade"]);
+	assert!(tiles["drinks"][1]["svg"].as_str().unwrap().starts_with("<svg"));
+
+	// Picking a juice colour saves it, redraws the tiles, and paints the key.
+	send(&mut ws, json!({ "event": "sendToPlugin", "action": ACTION, "context": CTX,
+		"payload": { "type": "config", "interval": 30, "goal": 6, "sound": false, "drink": "juice", "juice": "#9b59d0" } })).await;
+	// In any order: the saved settings, new tiles, and the key in the juice colour.
+	let (mut saved, mut tiles, mut painted) = (false, false, false);
+	while !(saved && tiles && painted) {
+		let m = recv(&mut ws).await;
+		match m["event"].as_str() {
+			Some("setSettings") => {
+				assert_eq!((m["payload"]["drink"].clone(), m["payload"]["juice"].clone()), (json!("juice"), json!("#9b59d0")));
+				saved = true;
+			}
+			Some("sendToPropertyInspector") if m["payload"]["type"] == "drinks" => tiles = true,
+			Some("setImage") if decode_svg(&m).contains(r##"stroke="#9b59d0""##) => painted = true,
+			_ => {}
+		}
+	}
+
 	send(&mut ws, json!({ "event": "sendToPlugin", "action": ACTION, "context": CTX,
 		"payload": { "type": "config", "interval": 90, "goal": 10, "sound": false } })).await;
 	let saved = expect(&mut ws, "setSettings").await;

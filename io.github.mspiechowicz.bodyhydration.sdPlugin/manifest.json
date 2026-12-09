@@ -1,6 +1,6 @@
 {
   "Name": "Body Hydration",
-  "Description": "Animated glass of water that slowly drains over your reminder interval. When it is empty the key pulses DRINK! — press it after drinking to refill. Daily glass counter, optional sound. Linux, native binary, nothing else to install.",
+  "Description": "Animated glass of your drink (water, juice in any colour, cola, beer, tea, coffee, milk, lemonade) that slowly drains over your reminder interval. When it is empty the key pulses DRINK! — press it after drinking to refill. Daily glass counter, optional sound. Linux, native binary, nothing else to install.",
   "Author": "frogius",
   "Version": "3.0.0",
   "Icon": "icon",

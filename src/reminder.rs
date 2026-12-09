@@ -76,10 +76,15 @@ fn number_or(v: Option<&Value>, fallback: f64) -> f64 {
 	if n == 0.0 || n.is_nan() { fallback } else { n }
 }
 
+/// The settings the panel can change; the counters stay with the plugin.
+const OPTIONS: [&str; 5] = ["interval", "goal", "sound", "drink", "juice"];
+
 pub struct Reminder {
 	interval: i64, // minutes
 	goal: i64,
 	sound: bool,
+	drink: String,
+	juice: String, // #rrggbb, used when drink is "juice"
 	last_drank: f64, // ms
 	prev_drank: f64, // ms, 0 = nothing to undo
 	count: i64,
@@ -100,6 +105,8 @@ impl Reminder {
 			interval: DEFAULT_INTERVAL,
 			goal: DEFAULT_GOAL,
 			sound: true,
+			drink: "water".into(),
+			juice: render::DEFAULT_JUICE.into(),
 			last_drank: 0.0,
 			prev_drank: 0.0,
 			count: 0,
@@ -123,6 +130,14 @@ impl Reminder {
 		self.interval = clamp_int(s.get("interval"), DEFAULT_INTERVAL, 1, 600);
 		self.goal = clamp_int(s.get("goal"), DEFAULT_GOAL, 1, 40);
 		self.sound = s.get("sound").is_none_or(truthy);
+		self.drink = match s.get("drink").and_then(Value::as_str) {
+			Some(d) if render::DRINKS.iter().any(|(id, _)| *id == d) => d.into(),
+			_ => "water".into(),
+		};
+		self.juice = match s.get("juice").and_then(Value::as_str) {
+			Some(c) if render::is_hex_colour(c) => c.to_ascii_lowercase(),
+			_ => render::DEFAULT_JUICE.into(),
+		};
 		self.last_drank = number_or(s.get("lastDrank"), now_ms());
 		self.prev_drank = number_or(s.get("prevDrank"), 0.0);
 		self.count = number_or(s.get("count"), 0.0) as i64;
@@ -134,7 +149,7 @@ impl Reminder {
 
 	pub fn settings(&self) -> Map<String, Value> {
 		let Value::Object(m) = json!({
-			"interval": self.interval, "goal": self.goal, "sound": self.sound,
+			"interval": self.interval, "goal": self.goal, "sound": self.sound, "drink": self.drink, "juice": self.juice,
 			"lastDrank": self.last_drank as i64, "prevDrank": self.prev_drank as i64,
 			"count": self.count, "countDay": self.count_day,
 		}) else {
@@ -145,6 +160,20 @@ impl Reminder {
 
 	pub fn inspector_state(&self) -> Fx {
 		Fx::ToInspector(json!({ "type": "state", "settings": self.settings() }))
+	}
+
+	/// The drink tiles for the settings panel, drawn by the key renderer itself, plus the
+	/// juice colours. Sent when the panel opens and when the juice colour changes.
+	pub fn inspector_drinks(&self) -> Fx {
+		let drinks: Vec<Value> = render::DRINKS
+			.iter()
+			.map(|(id, label)| {
+				let d = render::Drink::by_id(id, &self.juice);
+				json!({ "id": id, "label": label, "accent": d.accent, "svg": render::render_drink_tile(&d) })
+			})
+			.collect();
+		let juices: Vec<Value> = render::JUICES.iter().map(|(name, c)| json!({ "name": name, "color": c })).collect();
+		Fx::ToInspector(json!({ "type": "drinks", "drinks": drinks, "juices": juices }))
 	}
 
 	pub fn save(&self) -> Vec<Fx> {
@@ -235,11 +264,13 @@ impl Reminder {
 	}
 
 	/// The user-facing options from the property inspector; counters stay with the plugin.
-	pub fn apply_options(&mut self, interval: Option<&Value>, goal: Option<&Value>, sound: Option<&Value>) {
+	/// The drink and juice keep their current values when the payload leaves them out.
+	pub fn apply_options(&mut self, opts: &Value) {
 		let mut s = self.settings();
-		for (key, v) in [("interval", interval), ("goal", goal), ("sound", sound)] {
-			match v {
+		for key in OPTIONS {
+			match opts.get(key) {
 				Some(v) => s.insert(key.into(), v.clone()),
+				None if key == "drink" || key == "juice" => None,
 				None => s.remove(key),
 			};
 		}
@@ -252,10 +283,9 @@ impl Reminder {
 			Some(v) if !v.is_null() => v.clone(),
 			_ => current,
 		};
-		let interval = pick("interval", self.interval.into());
-		let goal = pick("goal", self.goal.into());
-		let sound = pick("sound", self.sound.into());
-		self.apply_options(Some(&interval), Some(&goal), Some(&sound));
+		let current = self.settings();
+		let opts: Map<String, Value> = OPTIONS.iter().map(|k| (k.to_string(), pick(k, current[*k].clone()))).collect();
+		self.apply_options(&Value::Object(opts));
 	}
 
 	/// After the options changed: a glass that is no longer empty may alert again.
@@ -268,6 +298,7 @@ impl Reminder {
 	fn state(&mut self, now: f64, fx: &mut Vec<Fx>) -> KeyState {
 		self.roll_day();
 		let mut s = KeyState::new(Mode::Idle, self.count, self.goal);
+		s.drink = render::Drink::by_id(&self.drink, &self.juice);
 		if self.press_at > 0.0 && !self.hold_fired {
 			s.hold = Some(Hold {
 				ms: now - self.press_at,
@@ -363,11 +394,25 @@ mod tests {
 	}
 
 	#[test]
+	fn drink_and_juice_settings() {
+		let r = Reminder::new(&json!({}));
+		assert_eq!((r.drink.as_str(), r.juice.as_str()), ("water", "#ffa726"));
+		let mut r = Reminder::new(&json!({ "drink": "beer", "juice": "#9B59D0" }));
+		assert_eq!((r.drink.as_str(), r.juice.as_str()), ("beer", "#9b59d0"));
+		// Unknown drinks and bad colours fall back; options without them keep them.
+		r.apply_options(&json!({ "interval": 30, "goal": 8, "sound": true }));
+		assert_eq!(r.drink, "beer");
+		r.apply_options(&json!({ "interval": 30, "goal": 8, "sound": true, "drink": "absinthe", "juice": "red" }));
+		assert_eq!((r.drink.as_str(), r.juice.as_str()), ("water", "#ffa726"));
+		assert_eq!(r.settings()["drink"], "water");
+	}
+
+	#[test]
 	fn options_keep_counters() {
 		let mut r = Reminder::new(&json!({ "count": 2, "countDay": day_key(now_ms()) }));
 		r.receive_settings(&json!({ "interval": 30, "count": 9 }));
 		assert_eq!((r.interval, r.goal, r.count), (30, 8, 2));
-		r.apply_options(Some(&json!(15)), None, Some(&json!(false)));
+		r.apply_options(&json!({ "interval": 15, "sound": false }));
 		assert_eq!((r.interval, r.goal, r.sound), (15, 8, false));
 	}
 

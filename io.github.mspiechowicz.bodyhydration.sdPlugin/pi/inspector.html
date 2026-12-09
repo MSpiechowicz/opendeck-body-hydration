@@ -4,22 +4,42 @@
 <meta charset="utf-8" />
 <title>Body Hydration</title>
 <style>
-  :root { color-scheme: dark; }
+  :root { color-scheme: dark; --accent: #4cc2ff; }
   body { margin: 0; padding: 10px 12px; font: 13px/1.4 system-ui, sans-serif; color: #e8eaed; background: transparent; }
   .row { display: grid; grid-template-columns: 120px 1fr auto; align-items: center; gap: 8px; margin: 8px 0; }
   label { color: #9aa0a6; }
-  input[type=range] { width: 100%; accent-color: #4cc2ff; }
-  input[type=checkbox] { accent-color: #4cc2ff; width: 16px; height: 16px; }
-  .val { min-width: 54px; text-align: right; font-weight: 600; color: #4cc2ff; }
+  input[type=range] { width: 100%; accent-color: var(--accent); }
+  input[type=checkbox] { accent-color: var(--accent); width: 16px; height: 16px; }
+  .val { min-width: 54px; text-align: right; font-weight: 600; color: var(--accent); }
   .buttons { display: flex; gap: 8px; margin-top: 12px; }
   button { flex: 1; padding: 6px 8px; border-radius: 6px; border: 1px solid #3a3f4b; background: #23262e; color: #e8eaed; cursor: pointer; }
-  button:hover { border-color: #4cc2ff; }
+  button:hover { border-color: var(--accent); }
   .status { margin-top: 12px; color: #9aa0a6; }
   .status b { color: #e8eaed; }
   .hint { margin-top: 6px; color: #6b7280; font-size: 12px; }
+  .sec { color: #9aa0a6; margin: 2px 0 6px; }
+  .tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+  .tile { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 5px 2px 4px; border-radius: 8px; border: 1px solid #33373f; background: #23262e; color: #cfd2d6; font-size: 11.5px; cursor: pointer; }
+  .tile img { width: 46px; height: 46px; border-radius: 6px; }
+  .tile:hover { border-color: #4a4f5b; }
+  .tile.on { border-color: var(--accent); color: #fff; background: color-mix(in srgb, var(--accent) 12%, #23262e); }
+  .juice { margin: 10px 0 4px; }
+  .juice[hidden] { display: none; }
+  .sws { display: flex; flex-wrap: wrap; gap: 7px; align-items: center; }
+  .sw { width: 20px; height: 20px; border-radius: 50%; border: 2px solid transparent; padding: 0; flex: none; cursor: pointer; }
+  .sw.on { border-color: #fff; box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 40%, transparent); }
+  .custom { color: #9aa0a6; font-size: 12px; display: flex; gap: 4px; align-items: center; cursor: pointer; }
+  .custom input { width: 26px; height: 22px; border: 0; background: none; padding: 0; cursor: pointer; }
+  .custom.on { color: #fff; }
 </style>
 </head>
 <body>
+  <div class="sec">Drink</div>
+  <div class="tiles" id="tiles"></div>
+  <div class="juice" id="juiceBox" hidden>
+    <div class="sec">Juice colour</div>
+    <div class="sws" id="sws"></div>
+  </div>
   <div class="row">
     <label for="interval">Remind every</label>
     <input type="range" id="interval" min="5" max="180" step="5" value="60" />
@@ -51,8 +71,40 @@ function sendToPlugin(payload) {
   if (ws && ws.readyState === 1) ws.send(JSON.stringify({ event: "sendToPlugin", action, context: uuid, payload }));
 }
 
+// The drink and the juice colour; the tiles come from the plugin (drawn by the key renderer).
+let drink = "water", juice = "#ffa726", tiles = [], juices = [];
+const svgUri = (svg) => "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
+
+function drawDrinks() {
+  $("tiles").innerHTML = tiles.map((t) =>
+    `<button class="tile${t.id === drink ? " on" : ""}" data-id="${t.id}" title="${t.label}"><img src="${svgUri(t.svg)}" alt=""><span>${t.label}</span></button>`).join("");
+  const preset = juices.some((j) => j.color === juice);
+  $("sws").innerHTML = juices.map((j) =>
+    `<button class="sw${j.color === juice ? " on" : ""}" data-c="${j.color}" title="${j.name}" style="background:${j.color}"></button>`).join("") +
+    `<label class="custom${preset ? "" : " on"}">Custom <input type="color" id="custom" value="${juice}"></label>`;
+  $("juiceBox").hidden = drink !== "juice";
+  const cur = tiles.find((t) => t.id === drink);
+  if (cur) document.documentElement.style.setProperty("--accent", cur.accent);
+}
+
+$("tiles").addEventListener("click", (e) => {
+  const b = e.target.closest(".tile"); if (!b) return;
+  drink = b.dataset.id; drawDrinks(); pushConfig();
+});
+$("sws").addEventListener("click", (e) => {
+  const b = e.target.closest(".sw"); if (!b) return;
+  juice = b.dataset.c; drawDrinks(); pushConfig();
+});
+$("sws").addEventListener("change", (e) => {
+  if (e.target.id !== "custom") return;
+  juice = e.target.value.toLowerCase(); drawDrinks(); pushConfig();
+});
+
 function show(s) {
   if (!s) return;
+  if (typeof s.drink === "string") drink = s.drink;
+  if (typeof s.juice === "string") juice = s.juice;
+  if (s.drink != null || s.juice != null) drawDrinks();
   if (s.interval != null) { $("interval").value = s.interval; $("intervalVal").textContent = s.interval + " min"; }
   if (s.goal != null) { $("goal").value = s.goal; $("goalVal").textContent = s.goal; }
   if (s.sound != null) $("sound").checked = !!s.sound;
@@ -65,7 +117,7 @@ function show(s) {
 function pushConfig() {
   $("intervalVal").textContent = $("interval").value + " min";
   $("goalVal").textContent = $("goal").value;
-  sendToPlugin({ type: "config", interval: +$("interval").value, goal: +$("goal").value, sound: $("sound").checked });
+  sendToPlugin({ type: "config", interval: +$("interval").value, goal: +$("goal").value, sound: $("sound").checked, drink, juice });
 }
 
 $("interval").addEventListener("input", () => { $("intervalVal").textContent = $("interval").value + " min"; });
@@ -89,6 +141,7 @@ function connectElgatoStreamDeckSocket(inPort, inUUID, inRegisterEvent, inInfo, 
   ws.onmessage = (e) => {
     let m; try { m = JSON.parse(e.data); } catch { return; }
     if (m.event === "sendToPropertyInspector" && m.payload && m.payload.type === "state") show(m.payload.settings);
+    else if (m.event === "sendToPropertyInspector" && m.payload && m.payload.type === "drinks") { tiles = m.payload.drinks || []; juices = m.payload.juices || []; drawDrinks(); }
     else if (m.event === "didReceiveSettings") show(m.payload && m.payload.settings);
   };
 }

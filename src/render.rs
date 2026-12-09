@@ -20,7 +20,7 @@ pub struct Hold {
 	pub can_undo: bool,
 }
 
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Debug)]
 pub struct KeyState {
 	pub mode: Mode,
 	/// 0..1 water left (idle)
@@ -36,12 +36,109 @@ pub struct KeyState {
 	pub hold: Option<Hold>,
 	/// 0..1 white flash after an undo / reset (0 = none)
 	pub flash: f64,
+	pub drink: Drink,
 }
 
 impl KeyState {
 	pub fn new(mode: Mode, count: i64, goal: i64) -> Self {
-		Self { mode, frac: 0.0, from: 0.0, progress: 0.0, remaining: 0.0, count, goal, hold: None, flash: 0.0 }
+		Self { mode, frac: 0.0, from: 0.0, progress: 0.0, remaining: 0.0, count, goal, hold: None, flash: 0.0, drink: Drink::water() }
 	}
+}
+
+// ---------- drinks ----------
+
+/// The drinks the key can show, as (id, label) for the settings panel.
+pub const DRINKS: [(&str, &str); 8] =
+	[("water", "Water"), ("juice", "Juice"), ("cola", "Cola"), ("beer", "Beer"), ("tea", "Tea"), ("coffee", "Coffee"), ("milk", "Milk"), ("lemonade", "Lemonade")];
+
+/// Juice colours offered in the panel (any #rrggbb works).
+pub const JUICES: [(&str, &str); 8] = [
+	("Orange", "#ffa726"),
+	("Apple", "#f2c94c"),
+	("Cherry", "#e8304f"),
+	("Grape", "#9b59d0"),
+	("Pineapple", "#ffe066"),
+	("Carrot", "#ff7a2e"),
+	("Tomato", "#e53935"),
+	("Multivitamin", "#ff9e40"),
+];
+pub const DEFAULT_JUICE: &str = "#ffa726";
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Topping {
+	None,
+	/// thin tan line of fizz on the surface (cola)
+	Fizz,
+	/// thick white head with bubbles (beer)
+	Head,
+	/// light brown layer (coffee)
+	Crema,
+}
+
+/// How a drink is painted: the liquid gradient, the back wave, the surface shine, the
+/// pouring stream, the key border, and what floats in or on it.
+#[derive(Clone, Debug)]
+pub struct Drink {
+	pub top: String,
+	pub bot: String,
+	pub back: String,
+	pub shine: String,
+	pub stream: String,
+	pub accent: String,
+	pub bubbles: bool,
+	pub pulp: bool,
+	pub topping: Topping,
+	/// lemon wedge on the rim, ice cubes and a lemon wheel in the drink
+	pub garnish: bool,
+}
+
+impl Drink {
+	pub fn water() -> Drink {
+		Drink::new(["#6fd3ff", "#1565d8", "#1e6fd9", "#bfeaff", "#8fdcff", BLUE])
+	}
+
+	fn new(c: [&str; 6]) -> Drink {
+		let [top, bot, back, shine, stream, accent] = c.map(String::from);
+		Drink { top, bot, back, shine, stream, accent, bubbles: false, pulp: false, topping: Topping::None, garnish: false }
+	}
+
+	/// The drink with this id (unknown ids are water); `juice` is the juice colour.
+	pub fn by_id(id: &str, juice: &str) -> Drink {
+		let mut d = match id {
+			"juice" => {
+				let c = if is_hex_colour(juice) { juice } else { DEFAULT_JUICE };
+				let mut d = Drink::new([&shade(c, "#ffffff", 0.35), &shade(c, "#000000", 0.3), &shade(c, "#000000", 0.15), &shade(c, "#ffffff", 0.7), &shade(c, "#ffffff", 0.4), c]);
+				d.pulp = true;
+				d
+			}
+			"cola" => Drink::new(["#7a3a1c", "#240b04", "#4a1a0a", "#c98a5e", "#8a4524", "#c0703f"]),
+			"beer" => Drink::new(["#ffd34d", "#df8c0c", "#d98a10", "#fff2b8", "#ffd34d", "#ffc23d"]),
+			"tea" => Drink::new(["#e0a050", "#8f4a10", "#a85c1c", "#ffe0b0", "#d9954a", "#e39b4a"]),
+			"coffee" => Drink::new(["#9a6440", "#3a1f12", "#5c3520", "#e8c39e", "#7a4a2c", "#c08457"]),
+			"milk" => Drink::new(["#ffffff", "#dcd6ca", "#cfc8ba", "#ffffff", "#f4f1ea", "#e8e4dc"]),
+			"lemonade" => Drink::new(["#fff7b0", "#e8cf3a", "#d9c03a", "#fffbe0", "#fff3a0", "#f5e050"]),
+			_ => return Drink::water(),
+		};
+		match id {
+			"cola" => (d.bubbles, d.topping) = (true, Topping::Fizz),
+			"beer" => (d.bubbles, d.topping) = (true, Topping::Head),
+			"coffee" => d.topping = Topping::Crema,
+			"lemonade" => (d.bubbles, d.garnish) = (true, true),
+			_ => {}
+		}
+		d
+	}
+}
+
+pub fn is_hex_colour(s: &str) -> bool {
+	s.len() == 7 && s.starts_with('#') && s[1..].chars().all(|c| c.is_ascii_hexdigit())
+}
+
+/// `hex` moved towards `to` by k (0..1).
+fn shade(hex: &str, to: &str, k: f64) -> String {
+	let ch = |h: &str, i: usize| u8::from_str_radix(&h[i..i + 2], 16).unwrap_or(0) as f64;
+	let c = |i: usize| js_round(ch(hex, i) * (1.0 - k) + ch(to, i) * k) as u8;
+	format!("#{:02x}{:02x}{:02x}", c(1), c(3), c(5))
 }
 
 const BG: &str = "#0d1117";
@@ -121,21 +218,158 @@ fn drop(cx: f64, cy: f64, r: f64, fill: &str) -> String {
 	)
 }
 
-fn water(surface_y: f64, t: f64, amp: f64) -> String {
+fn water(surface_y: f64, t: f64, amp: f64, d: &Drink) -> String {
 	let back = wave_path(surface_y - 1.0, amp * 0.8, 46.0, -t * 2.6 + 1.7);
 	let front = wave_path(surface_y + 1.0, amp, 38.0, t * 3.2);
 	format!(
 		concat!(
 			r#"<g clip-path="url(#cav)">"#,
-			r##"<path d="{}" fill="#1e6fd9" fill-opacity="0.65"/>"##,
+			r#"<path d="{}" fill="{}" fill-opacity="0.65"/>"#,
 			r#"<path d="{}" fill="url(#wg)"/>"#,
+			"{}",
 			// Soft shine along the surface of the front wave.
-			r##"<path d="{}" fill="none" stroke="#bfeaff" stroke-opacity="0.55" stroke-width="1.6" stroke-linejoin="round"/>"##,
-			"</g>"
+			r#"<path d="{}" fill="none" stroke="{}" stroke-opacity="0.55" stroke-width="1.6" stroke-linejoin="round"/>"#,
+			"{}</g>"
 		),
 		back,
+		d.back,
 		front,
-		wave_line(surface_y + 1.0, amp, 38.0, t * 3.2)
+		inside(surface_y, t, d),
+		wave_line(surface_y + 1.0, amp, 38.0, t * 3.2),
+		d.shine,
+		topping(surface_y, t, amp, d)
+	)
+}
+
+/// Floats in the drink, under the surface line: rising bubbles, pulp, ice and a lemon wheel.
+fn inside(y: f64, t: f64, d: &Drink) -> String {
+	let mut o = String::new();
+	let floor = 99.0;
+	if d.pulp {
+		for (bx, by) in [(57.0, 84.0), (68.0, 76.0), (79.0, 90.0), (88.0, 80.0), (63.0, 95.0), (74.0, 70.0), (84.0, 96.0), (52.0, 74.0)] {
+			if by > y + 4.0 {
+				let _ = write!(
+					o,
+					r##"<ellipse cx="{bx}" cy="{by}" rx="1.8" ry="0.9" fill="#ffffff" fill-opacity="0.35" transform="rotate({} {bx} {by})"/>"##,
+					(bx as i64 * 7) % 60 - 30
+				);
+			}
+		}
+	}
+	if d.garnish {
+		for (cx, dy, rot) in [(60.0, 7.0, 14.0), (82.0, 10.0, -10.0)] {
+			if y + dy + 8.0 < floor {
+				let cy = y + dy;
+				let _ = write!(
+					o,
+					r##"<rect x="{}" y="{}" width="14" height="14" rx="3" fill="#ffffff" fill-opacity="0.55" stroke="#ffffff" stroke-opacity="0.7" stroke-width="1" transform="rotate({rot} {cx} {})"/>"##,
+					num(cx - 7.0),
+					f1(cy - 7.0),
+					f1(cy)
+				);
+			}
+		}
+		let wy = (y + 26.0).min(88.0);
+		if wy - 9.0 > y {
+			let _ = write!(o, r#"<g transform="translate(70 {})">{}</g>"#, f1(wy), citrus(9.5, true));
+		}
+	}
+	if d.bubbles {
+		// Each bubble rises from the bottom to the surface and starts again.
+		for (i, (bx, r, speed)) in [(58.0, 1.6, 9.0), (66.0, 1.2, 12.0), (80.0, 1.8, 8.0), (86.0, 1.3, 11.0), (62.0, 1.0, 14.0), (75.0, 1.4, 10.0), (90.0, 1.1, 13.0), (54.0, 1.2, 9.5)].into_iter().enumerate() {
+			let span = floor - (y + 5.0);
+			if span < 6.0 {
+				break;
+			}
+			let by = floor - (t * speed + i as f64 * 7.3).rem_euclid(span);
+			let _ = write!(
+				o,
+				r##"<circle cx="{bx}" cy="{}" r="{r}" fill="none" stroke="#ffffff" stroke-opacity="0.6" stroke-width="0.9"/>"##,
+				f1(by)
+			);
+		}
+	}
+	o
+}
+
+/// What sits on the surface: beer head, cola fizz line, coffee crema.
+fn topping(y: f64, t: f64, amp: f64, d: &Drink) -> String {
+	let pts = |y0: f64, a: f64, wl: f64, ph: f64| -> Vec<(i32, f64)> {
+		(0..).map(|i| 30 + i * 3).take_while(|&x| x <= 114).map(|x| (x, y0 + a * ((x as f64 / wl) * PI * 2.0 + ph).sin())).collect()
+	};
+	let top = pts(y + 1.0, amp, 38.0, t * 3.2);
+	let poly = |upper: &[(i32, f64)], lower: &[(i32, f64)]| {
+		let mut p = String::new();
+		for (x, yy) in upper.iter().chain(lower.iter().rev()) {
+			let _ = write!(p, "{}{x},{}", if p.is_empty() { "" } else { " " }, f1(*yy));
+		}
+		p
+	};
+	match d.topping {
+		Topping::None => String::new(),
+		Topping::Fizz => {
+			let line: Vec<(i32, f64)> = top.iter().map(|&(x, yy)| (x, yy - 1.2)).collect();
+			format!(r##"<polyline points="{}" fill="none" stroke="#d9b48c" stroke-width="2.6" stroke-opacity="0.8"/>"##, poly(&line, &[]))
+		}
+		Topping::Crema => {
+			let up: Vec<(i32, f64)> = top.iter().map(|&(x, yy)| (x, yy - 1.0)).collect();
+			let down: Vec<(i32, f64)> = top.iter().map(|&(x, yy)| (x, yy + 4.5)).collect();
+			format!(r##"<polygon points="{}" fill="#c99a6a"/>"##, poly(&up, &down))
+		}
+		Topping::Head => {
+			let up: Vec<(i32, f64)> = pts(y + 1.0, amp * 1.3, 22.0, t * 2.1).into_iter().map(|(x, yy)| (x, yy - 9.0)).collect();
+			let down: Vec<(i32, f64)> = top.iter().map(|&(x, yy)| (x, yy + 2.0)).collect();
+			let mut o = format!(r##"<polygon points="{}" fill="#fffaf0"/>"##, poly(&up, &down));
+			for (&(x, yy), r) in up.iter().skip(2).step_by(4).zip([3.2, 2.6, 3.6, 2.8, 3.0, 2.4, 3.4]) {
+				let _ = write!(o, r##"<circle cx="{x}" cy="{}" r="{r}" fill="#ffffff"/>"##, f1(yy - 4.5));
+			}
+			o
+		}
+	}
+}
+
+/// A citrus slice centred on 0,0 (a whole wheel, or the half cut for the rim): rind,
+/// pith and wedge-shaped segments.
+fn citrus(r: f64, full: bool) -> String {
+	let (n, span, a0) = if full { (8, PI * 2.0, 0.0) } else { (4, PI, -PI) };
+	let shape = |rr: f64, fill: &str| {
+		if full {
+			format!(r#"<circle r="{}" fill="{fill}"/>"#, f1(rr))
+		} else {
+			format!(r#"<path d="M{},0 A{},{} 0 0 1 {},0 Z" fill="{fill}"/>"#, f1(-rr), f1(rr), f1(rr), f1(rr))
+		}
+	};
+	let mut o = shape(r, "#e8c31c") + &shape(r - 1.8, "#fffbe0");
+	let (ri, gap) = (r - 3.2, 0.13);
+	for k in 0..n {
+		let b0 = a0 + span * k as f64 / n as f64 + gap;
+		let b1 = a0 + span * (k + 1) as f64 / n as f64 - gap;
+		let m = (b0 + b1) / 2.0;
+		let _ = write!(
+			o,
+			r##"<path d="M{},{} L{},{} A{},{} 0 0 1 {},{} Z" fill="#f7df52"/>"##,
+			f1(1.1 * m.cos()),
+			f1(1.1 * m.sin()),
+			f1(ri * b0.cos()),
+			f1(ri * b0.sin()),
+			f1(ri),
+			f1(ri),
+			f1(ri * b1.cos()),
+			f1(ri * b1.sin())
+		);
+	}
+	o
+}
+
+/// The lemon wedge on the left rim. Drawn before the glass and clipped to outside it, so
+/// the glass hides the part behind it, like a real garnish.
+fn rim_wedge(d: &Drink) -> String {
+	if !d.garnish {
+		return String::new();
+	}
+	format!(
+		r#"<clipPath id="outside"><path clip-rule="evenodd" d="M0,0 H144 V144 H0 Z {CAVITY}"/></clipPath><g clip-path="url(#outside)"><g transform="translate(40 29) rotate(-48)">{}</g></g>"#,
+		citrus(17.5, false)
 	)
 }
 
@@ -145,16 +379,17 @@ fn glass(stroke: &str) -> String {
 	)
 }
 
-fn defs() -> String {
+fn defs(d: &Drink) -> String {
 	format!(
-		r##"<defs><clipPath id="cav"><path d="{CAVITY}"/></clipPath><linearGradient id="wg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6fd3ff"/><stop offset="1" stop-color="#1565d8"/></linearGradient></defs>"##
+		r#"<defs><clipPath id="cav"><path d="{CAVITY}"/></clipPath><linearGradient id="wg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="{}"/><stop offset="1" stop-color="{}"/></linearGradient></defs>"#,
+		d.top, d.bot
 	)
 }
 
-fn frame(inner: &str, border: &str, border_opacity: f64, fill_opacity: f64) -> String {
+fn frame(d: &Drink, inner: &str, border: &str, border_opacity: f64, fill_opacity: f64) -> String {
 	format!(
 		r#"<svg xmlns="http://www.w3.org/2000/svg" width="144" height="144" viewBox="0 0 144 144">{}<rect width="144" height="144" rx="10" fill="{BG}"/><rect x="9" y="9" width="126" height="126" rx="14" fill="{border}" fill-opacity="{}" stroke="{border}" stroke-opacity="{}" stroke-width="3"/>{inner}</svg>"#,
-		defs(),
+		defs(d),
 		pct(fill_opacity),
 		pct(border_opacity)
 	)
@@ -186,14 +421,16 @@ fn footer(main: &str, main_color: &str, count: i64, goal: i64) -> String {
 
 fn render_idle(s: &KeyState, t: f64) -> String {
 	let frac = clamp(s.frac, 0.0, 1.0);
-	let accent = if frac > 0.25 { BLUE } else { AMBER };
+	let d = &s.drink;
+	let accent = if frac > 0.25 { d.accent.as_str() } else { AMBER };
 	let y = level_y(frac);
 	// Waves calm down as the glass empties.
 	let amp = 1.6 + frac * 1.4;
-	let inner = water(y, t, amp)
+	let inner = water(y, t, amp, d)
+		+ &rim_wedge(d)
 		+ &glass(TEXT)
 		+ &footer(&fmt_remaining(s.remaining), if frac > 0.25 { TEXT } else { AMBER }, s.count, s.goal);
-	frame(&inner, accent, 0.9, 0.1)
+	frame(d, &inner, accent, 0.9, 0.1)
 }
 
 // Refill: a thin, gently wavy stream falls into the centre of the glass. It is drawn
@@ -246,6 +483,7 @@ fn stream_path(x: f64, y0: f64, y1: f64, t: f64, wig: f64, y_ref: f64) -> String
 }
 
 fn render_refill(s: &KeyState, t: f64) -> String {
+	let d = &s.drink;
 	let p = clamp(s.progress, 0.0, 1.0);
 	// 0..0.75 pour + rise, 0.75..1 settle.
 	let y = level_y(lerp(s.from, 1.0, ease_out_cubic(clamp(p / 0.75, 0.0, 1.0))));
@@ -266,25 +504,29 @@ fn render_refill(s: &KeyState, t: f64) -> String {
 		let top = if p > 0.65 { lerp(13.0, y, (p - 0.65) / 0.15) } else { 13.0 };
 		let sy = y + 4.0; // ends just below the surface, the front wave covers the end
 		stream = format!(
-			r##"<path d="{}" fill="none" stroke="#8fdcff" stroke-width="{}" stroke-linecap="round" stroke-linejoin="round"/>"##,
+			r#"<path d="{}" fill="none" stroke="{}" stroke-width="{}" stroke-linecap="round" stroke-linejoin="round"/>"#,
 			stream_path(CX, top, sy, t, 0.7, top),
+			d.stream,
 			f1(w)
 		);
 	}
 	let water_svg = format!(
 		concat!(
 			r#"<g clip-path="url(#cav)">"#,
-			r##"<path d="{}" fill="#1e6fd9" fill-opacity="0.65"/>"##,
+			r#"<path d="{}" fill="{}" fill-opacity="0.65"/>"#,
 			"</g>{}",
 			r#"<g clip-path="url(#cav)">"#,
-			r#"<path d="{}" fill="url(#wg)"/>"#,
-			r##"<path d="{}" fill="none" stroke="#bfeaff" stroke-opacity="0.55" stroke-width="1.6" stroke-linejoin="round"/>"##,
+			r#"<path d="{}" fill="url(#wg)"/>{}"#,
+			r#"<path d="{}" fill="none" stroke="{}" stroke-opacity="0.55" stroke-width="1.6" stroke-linejoin="round"/>"#,
 			"</g>"
 		),
 		pts_area(&back),
+		d.back,
 		stream,
 		pts_area(&front),
-		pts_line(&front)
+		inside(y, t, &Drink { pulp: false, garnish: false, ..d.clone() }),
+		pts_line(&front),
+		d.shine
 	);
 	// "+1" floats up and fades out.
 	let k = clamp((p - 0.1) / 0.9, 0.0, 1.0);
@@ -293,11 +535,11 @@ fn render_refill(s: &KeyState, t: f64) -> String {
 		f1(lerp(50.0, 30.0, ease_out_cubic(k))),
 		f1(1.0 - ease_in_out(k))
 	);
-	let inner = water_svg + &glass(TEXT) + &plus + &footer("Nice!", GREEN, s.count, s.goal);
-	frame(&inner, if p < 0.9 { GREEN } else { BLUE }, 0.9, 0.1 + 0.25 * (1.0 - p))
+	let inner = water_svg + &rim_wedge(d) + &glass(TEXT) + &plus + &footer("Nice!", GREEN, s.count, s.goal);
+	frame(d, &inner, if p < 0.9 { GREEN } else { &d.accent }, 0.9, 0.1 + 0.25 * (1.0 - p))
 }
 
-fn render_alert(t: f64) -> String {
+fn render_alert(t: f64, d: &Drink) -> String {
 	let pulse = ((t * PI * 2.0 * 1.2).sin() + 1.0) / 2.0; // 0..1, ~1.2 Hz
 	// Glass wobbles in short bursts, pivoting on its base.
 	let tm = t % 2.0;
@@ -311,9 +553,10 @@ fn render_alert(t: f64) -> String {
 	} else {
 		let k = (dp - 0.6) / 0.4;
 		format!(
-			r##"<ellipse cx="72" cy="99" rx="{}" ry="{}" fill="none" stroke="#8fdcff" stroke-width="1.5" stroke-opacity="{}"/>"##,
+			r#"<ellipse cx="72" cy="99" rx="{}" ry="{}" fill="none" stroke="{}" stroke-width="1.5" stroke-opacity="{}"/>"#,
 			f1(4.0 + k * 16.0),
 			f1(1.0 + k * 2.5),
+			d.stream,
 			f1(1.0 - k)
 		)
 	};
@@ -321,14 +564,14 @@ fn render_alert(t: f64) -> String {
 	let body = format!(
 		r#"<g transform="rotate({} 72 104)">{}{}</g>"#,
 		f1(burst),
-		water(Y_EMPTY - 1.0, t, 0.8),
+		water(Y_EMPTY - 1.0, t, 0.8, &Drink { bubbles: false, garnish: false, pulp: false, topping: Topping::None, ..d.clone() }),
 		glass(TEXT)
 	);
 	let inner = format!(
 		r#"{body}{drip}<text x="72" y="127" text-anchor="middle" font-family="sans-serif" font-weight="bold" font-size="19" fill="{RED}" fill-opacity="{}">DRINK!</text>"#,
 		f1(0.65 + pulse * 0.35)
 	);
-	frame(&inner, RED, 0.5 + pulse * 0.5, 0.08 + pulse * 0.22)
+	frame(d, &inner, RED, 0.5 + pulse * 0.5, 0.08 + pulse * 0.22)
 }
 
 /// Arc clockwise from the top, 0..1 of a full circle.
@@ -428,7 +671,7 @@ fn hold_overlay(hold: Option<&Hold>, flash: f64) -> String {
 pub fn render_key(s: &KeyState, t: f64) -> String {
 	let svg = match s.mode {
 		Mode::Refill => render_refill(s, t),
-		Mode::Alert => render_alert(t),
+		Mode::Alert => render_alert(t, &s.drink),
 		Mode::Idle => render_idle(s, t),
 	};
 	if s.hold.is_none() && s.flash <= 0.0 {
@@ -441,14 +684,22 @@ pub fn render_key(s: &KeyState, t: f64) -> String {
 /// Static artwork for manifest icons (plugin list / action list / default key image).
 pub fn render_icon(key: bool) -> String {
 	let y = level_y(0.62);
-	let inner = water(y, 0.9, 2.6) + &glass(TEXT);
+	let d = Drink::water();
+	let inner = water(y, 0.9, 2.6, &d) + &glass(TEXT);
 	// Same text as a fresh key with the default 60 min interval, so nothing changes when
 	// the plugin takes over from the static image.
 	if key {
-		return frame(&(inner + &footer(&fmt_remaining(60.0 * 60.0), TEXT, 0, 8)), BLUE, 0.9, 0.1);
+		return frame(&d, &(inner + &footer(&fmt_remaining(60.0 * 60.0), TEXT, 0, 8)), BLUE, 0.9, 0.1);
 	}
 	// List icons: no footer text, glass centred vertically.
-	frame(&format!(r#"<g transform="translate(0,10)">{inner}</g>"#), BLUE, 0.9, 0.1)
+	frame(&d, &format!(r#"<g transform="translate(0,10)">{inner}</g>"#), BLUE, 0.9, 0.1)
+}
+
+/// A drink tile for the settings panel: the glass 62 % full, no text.
+pub fn render_drink_tile(d: &Drink) -> String {
+	let y = level_y(0.62);
+	let inner = water(y, 0.9, 2.6, d) + &rim_wedge(d) + &glass(TEXT);
+	frame(d, &format!(r#"<g transform="translate(0,10)">{inner}</g>"#), &d.accent, 0.9, 0.1)
 }
 
 #[cfg(test)]
@@ -463,6 +714,21 @@ mod tests {
 		assert_eq!(f1(-2.25), "-2.2");
 		assert_eq!(pct(0.1), "0.1");
 		assert_eq!(num(71.99), "71.99");
+	}
+
+	#[test]
+	fn drinks_paint_the_key() {
+		let mut s = KeyState::new(Mode::Idle, 3, 8);
+		s.frac = 0.6;
+		s.remaining = 600.0;
+		let water = render_key(&s, 0.5);
+		assert!(water.contains("#6fd3ff") && water.contains(BLUE));
+		s.drink = Drink::by_id("juice", "#9b59d0");
+		let grape = render_key(&s, 0.5);
+		assert!(grape.contains(r##"stroke="#9b59d0""##) && !grape.contains("#6fd3ff"), "{grape}");
+		s.drink = Drink::by_id("lemonade", "");
+		assert!(render_key(&s, 0.5).contains(r#"clip-path="url(#outside)""#));
+		assert_eq!(Drink::by_id("nope", "").top, Drink::water().top);
 	}
 
 	#[test]
