@@ -2,7 +2,7 @@
   "Name": "Water Reminder",
   "Description": "Animated glass of water that slowly drains over your reminder interval. When it is empty the key pulses DRINK! — press it after drinking to refill. Daily glass counter, optional sound. Linux, native binary, nothing else to install.",
   "Author": "frogius",
-  "Version": "2.0.0",
+  "Version": "2.0.1",
   "Icon": "icon",
   "Category": "Water Reminder",
   "CategoryIcon": "icon",
