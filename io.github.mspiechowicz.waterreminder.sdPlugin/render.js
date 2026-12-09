@@ -110,52 +110,59 @@ function renderIdle(s, t) {
   return frame(inner, accent);
 }
 
+// Refill: a thin, gently wavy stream falls into the centre of the glass. It is drawn
+// over the back wave and under the front wave, so it ends at the surface. The surface
+// bulges and ripples where it lands as part of the wave line itself (sampled polyline
+// with an offset), so nothing flat floats on top of the water.
+function surfacePts(y0, amp, wl, ph, off) {
+  const pts = [];
+  for (let x = 30; x <= 114; x += 2) pts.push([x, y0 + amp * Math.sin((x / wl) * Math.PI * 2 + ph) + (off ? off(x) : 0)]);
+  return pts;
+}
+const ptsLine = (pts) => pts.map(([x, y], i) => (i ? "L" : "M") + x + "," + f1(y)).join(" ");
+const ptsArea = (pts) => ptsLine(pts) + " L114,112 L30,112 Z";
+const CX = 72; // glass centre
+function streamPath(x, y0, y1, t, wig, yRef = y0) {
+  let d = "";
+  for (let y = y0; y <= y1 + 0.01; y += 3) {
+    const k = clamp((y - yRef) / 30, 0, 1); // wiggle grows as it falls
+    d += (d ? " L" : "M") + f1(x + wig * k * Math.sin(y * 0.16 - t * 14)) + "," + f1(Math.min(y, y1));
+  }
+  return d;
+}
 function renderRefill(s, t) {
   const p = clamp(s.progress, 0, 1);
   // 0..0.75 pour + rise, 0.75..1 settle.
-  const rise = easeOutCubic(clamp(p / 0.75, 0, 1));
-  const frac = lerp(s.from, 1, rise);
-  const y = levelY(frac);
-  const turbulence = 1 - clamp((p - 0.15) / 0.85, 0, 1);
-  const amp = 2.8 + turbulence * 4;
-
-  // The stream starts inside the tile border, is drawn BEHIND the water (so it vanishes
-  // into it instead of ending in a visible tip) and gets a foam ripple where it lands.
-  let pour = "", foam = "";
+  const y = levelY(lerp(s.from, 1, easeOutCubic(clamp(p / 0.75, 0, 1))));
+  const on = 1 - clamp((p - 0.6) / 0.2, 0, 1);       // stream strength
+  const settle = 1 - clamp((p - 0.15) / 0.85, 0, 1);
+  const off = (x) => {
+    const d = Math.abs(x - CX);
+    const bump = -2.2 * on * Math.exp(-(d * d) / 40);  // water pushed up around the impact
+    const ring = 2.2 * (0.3 + 0.7 * on) * settle * Math.exp(-d / 20) * Math.sin(d * 0.4 - t * 13);
+    return bump - ring;
+  };
+  const amp = 1.6 + settle * 1.2;
+  const back = surfacePts(y - 1, amp * 0.8, 46, -t * 2.6 + 1.7, off);
+  const front = surfacePts(y + 1, amp, 38, t * 3.2, off);
+  let stream = "", under = "";
   if (p < 0.8) {
-    // Stream narrows as it stops, and its top lets go at the end.
-    const w = 8 * (1 - clamp((p - 0.6) / 0.2, 0, 1)) + 1.5;
+    const w = 3.8 * on + 1.2;
     const top = p > 0.65 ? lerp(13, y, (p - 0.65) / 0.15) : 13;
-    const h = Math.max(0, y + 6 - top);
-    pour = `<rect x="${f1(76 - w / 2)}" y="${f1(top)}" width="${f1(w)}" height="${f1(h)}" rx="${f1(w / 2)}" fill="#7fd8ff"/>`;
-    const k = (t * 3) % 1;
-    foam = `<ellipse cx="76" cy="${f1(y + 1)}" rx="${f1(w * 0.8 + k * 8)}" ry="${f1(1.5 + k * 1.5)}" fill="none" stroke="#e6f7ff" stroke-width="1.4" stroke-opacity="${f1(0.7 * (1 - k) * (1 - clamp((p - 0.6) / 0.2, 0, 1)))}"/>`;
+    const sy = y + 4; // ends just below the surface, the front wave covers the end
+    stream = `<path d="${streamPath(CX, top, sy, t, 0.7)}" fill="none" stroke="#8fdcff" stroke-width="${f1(w)}" stroke-linecap="round" stroke-linejoin="round"/>`;
   }
-
-  // Splash droplets fly out of the impact point on short parabolas.
-  let splash = "";
-  if (p < 0.6) {
-    const fade = 1 - p / 0.6;
-    for (let i = 0; i < 6; i++) {
-      const life = ((t * 2.2 + i / 6) % 1);
-      const dir = i % 2 ? 1 : -1;
-      const vx = dir * (10 + (i % 3) * 6);
-      const vy = -(18 + (i % 3) * 8);
-      const x = 76 + vx * life;
-      const yy = y + vy * life + 40 * life * life;
-      const r = 2.2 * (1 - life) + 0.6;
-      splash += `<circle cx="${f1(x)}" cy="${f1(yy)}" r="${f1(r)}" fill="#8fdcff" fill-opacity="${f1((1 - life) * 0.9 * fade)}"/>`;
-    }
-  }
-
+  const waterSvg = `<g clip-path="url(#cav)">` +
+    `<path d="${ptsArea(back)}" fill="#1e6fd9" fill-opacity="0.65"/>` +
+    `</g>` + stream + `<g clip-path="url(#cav)">` +
+    `<path d="${ptsArea(front)}" fill="url(#wg)"/>` + under +
+    `<path d="${ptsLine(front)}" fill="none" stroke="#bfeaff" stroke-opacity="0.55" stroke-width="1.6" stroke-linejoin="round"/>` +
+    `</g>`;
   // "+1" floats up and fades out.
   const k = clamp((p - 0.1) / 0.9, 0, 1);
   const plus = `<text x="121" y="${f1(lerp(50, 30, easeOutCubic(k)))}" text-anchor="middle" font-family="sans-serif" font-weight="bold" font-size="17" fill="${GREEN}" fill-opacity="${f1(1 - easeInOut(k))}">+1</text>`;
-
-  const inner = pour + water(y, t, amp) + foam + splash + glass(TEXT) + plus +
-    footer("Nice!", GREEN, s.count, s.goal);
-  const glow = 0.1 + 0.25 * (1 - p);
-  return frame(inner, p < 0.9 ? GREEN : BLUE, 0.9, glow);
+  const inner = waterSvg + glass(TEXT) + plus + footer("Nice!", GREEN, s.count, s.goal);
+  return frame(inner, p < 0.9 ? GREEN : BLUE, 0.9, 0.1 + 0.25 * (1 - p));
 }
 
 function renderAlert(s, t) {
